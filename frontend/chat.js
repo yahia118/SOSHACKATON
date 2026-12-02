@@ -1,8 +1,10 @@
-// "عم خميس" (3am Khmayes): chat window. Answers come from the backend (/api/chat),
-// which only uses the text of the official site sosve.tn and cites its pages.
+// "عم خميس" (3am Khmayes): chat window. Answers come from the backend (/api/chat): any question,
+// with SOS Villages d'Enfants as the specialty; facts about SOS Tunisia come from sosve.tn (cited).
 'use strict';
 (function () {
   const API = String(window.SOS_API_BASE || '').replace(/\/$/, '');
+  const LANG = (window.I18N && window.I18N.lang) || 'ar';
+  const t = window.t || ((s) => s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // Drawing of 3am Khmayes: kind uncle with a red chechia and a white moustache.
@@ -20,7 +22,9 @@
     <path d="M27 50 Q32 53 37 50" stroke="#8e1c30" stroke-width="2" fill="none" stroke-linecap="round"/>
   </svg>`;
 
-  const SUGGESTIONS = ['شنوة قرى الأطفال س و س؟', 'شنية عملية الدينار في الكاسة؟', 'كيفاش نجم نعاون الجمعية؟', 'وقتاش تأسست الجمعية في تونس؟'];
+  const SUGGESTIONS = LANG === 'fr'
+    ? ['C\'est quoi les Villages d\'Enfants SOS ?', 'C\'est quoi l\'opération 1 dinar ?', 'Comment aider l\'association ?', 'Comment aider mon enfant à réviser ?']
+    : ['شنوة قرى الأطفال س و س؟', 'شنية عملية الدينار في الكاسة؟', 'كيفاش نجم نعاون الجمعية؟', 'كيفاش نعاون صغيري يراجع؟'];
   const history = []; // [{role, content}] sent back for follow-up questions
   let busy = false;
 
@@ -28,21 +32,21 @@
   root.className = 'kh';
   root.innerHTML = `
     <button class="kh-fab" type="button" aria-expanded="false" aria-controls="kh-panel">
-      <span class="kh-fab-face">${FACE}</span><span class="kh-fab-label">اسأل عم خميس</span>
+      <span class="kh-fab-face">${FACE}</span><span class="kh-fab-label">${t('اسأل عم خميس')}</span>
     </button>
-    <section class="kh-panel" id="kh-panel" role="dialog" aria-label="عم خميس" hidden>
+    <section class="kh-panel" id="kh-panel" role="dialog" aria-label="${t('عم خميس')}" hidden>
       <header class="kh-head">
         <span class="kh-avatar">${FACE}</span>
-        <div><b>عم خميس</b><small>يجاوبك من الموقع الرسمي sosve.tn</small></div>
-        <button class="kh-close" type="button" aria-label="إغلاق">×</button>
+        <div><b>${t('عم خميس')}</b><small>${t('يجاوبك على كل أسئلتك، وخاصة على قرى الأطفال س و س')}</small></div>
+        <button class="kh-close" type="button" aria-label="${t('إغلاق')}">×</button>
       </header>
       <div class="kh-log" aria-live="polite"></div>
       <div class="kh-sugg"></div>
       <form class="kh-form">
-        <input type="text" maxlength="600" placeholder="اكتب سؤالك على قرى الأطفال س و س…" aria-label="سؤالك" autocomplete="off">
-        <button type="submit" aria-label="إرسال"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 21 4l-6 17-3-7-9-2z" fill="currentColor"/></svg></button>
+        <input type="text" maxlength="600" placeholder="${t('اكتب سؤالك…')}" aria-label="${t('سؤالك')}" autocomplete="off">
+        <button type="submit" aria-label="${t('إرسال')}"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12 21 4l-6 17-3-7-9-2z" fill="currentColor"/></svg></button>
       </form>
-      <p class="kh-note">عم خميس شخصية افتراضية في نموذج هاكاثون، ويجاوب فقط من نصوص sosve.tn. للمعلومة الأكيدة: <a href="https://www.sosve.tn" target="_blank" rel="noopener">sosve.tn</a></p>
+      <p class="kh-note">${t('عم خميس شخصية افتراضية في نموذج هاكاثون. يجاوب على كل الأسئلة، ومعلوماته على الجمعية تجي من sosve.tn. للمعلومة الأكيدة:')} <a href="https://www.sosve.tn" target="_blank" rel="noopener">sosve.tn</a></p>
     </section>`;
   document.body.appendChild(root);
 
@@ -73,11 +77,11 @@
       })
       .replace(/\n/g, '<br>');
     if (sources && sources.length) {
-      html += `<div class="kh-src"><span>المصادر من sosve.tn:</span>${sources
+      html += `<div class="kh-src"><span>${t('المصادر من sosve.tn:')}</span>${sources
         .map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener"><i>${s.n}</i>${esc(s.title || s.url)}</a>`)
         .join('')}</div>`;
     }
-    if (mode === 'search') html += '<div class="kh-mode">نص منقول مباشرة من الموقع</div>';
+    if (mode === 'search') html += `<div class="kh-mode">${t('نص منقول مباشرة من الموقع')}</div>`;
     return html;
   }
 
@@ -90,7 +94,7 @@
     fab.setAttribute('aria-expanded', 'true');
     root.classList.add('open');
     if (!log.children.length) {
-      addMsg('bot', 'عسلامة! أنا <b>عم خميس</b> 👴<br>اسألني على قرى الأطفال س و س تونس، ونجاوبك من الموقع الرسمي متاعهم ♥');
+      addMsg('bot', t('عسلامة! أنا <b>عم خميس</b> 👴<br>اسألني على أي حاجة، وخاصة على قرى الأطفال س و س تونس ♥'));
       showSuggestions();
     }
     setTimeout(() => input.focus(), 50);
@@ -116,7 +120,7 @@
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: question, history }),
+        body: JSON.stringify({ message: question, history, lang: LANG }),
       });
       reply = await res.json();
     } catch {
@@ -128,9 +132,9 @@
       history.push({ role: 'user', content: question }, { role: 'assistant', content: reply.answer });
       if (history.length > 12) history.splice(0, history.length - 12);
     } else if (reply.code === 'TOO_MANY_QUESTIONS') {
-      addMsg('bot', 'برشا أسئلة في وقت قصير 😅 ارتاح شوية وارجعلي بعد دقائق.');
+      addMsg('bot', t('برشا أسئلة في وقت قصير 😅 ارتاح شوية وارجعلي بعد دقائق.'));
     } else {
-      addMsg('bot', 'سامحني، ما نجمتش نوصل للخادم توّا. عاود بعد دقيقة.');
+      addMsg('bot', t('سامحني، ما نجمتش نوصل للخادم توّا. عاود بعد دقيقة.'));
     }
     busy = false;
     input.focus();

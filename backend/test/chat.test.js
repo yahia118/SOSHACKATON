@@ -65,7 +65,8 @@ test('with an API key: sends the right request to Claude and links the cited pag
     const last = seen.body.messages.at(-1);
     assert.equal(last.role, 'user');
     assert.match(last.content, /<sources>[\s\S]*<source n="1"[\s\S]*sosve\.tn[\s\S]*<\/sources>[\s\S]*Question: وقتاش/);
-    assert.match(seen.body.system, /ONLY the numbered excerpts/);
+    assert.match(seen.body.system, /rely on these excerpts and cite/);
+    assert.match(seen.body.system, /talk about anything/);
   } finally {
     fake.close();
     delete process.env.ANTHROPIC_API_KEY;
