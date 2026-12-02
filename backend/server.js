@@ -109,6 +109,16 @@ app.post('/api/me/goal/cancel', auth.requireUser, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- Health: which database is in use (no secrets) ----------
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    database: db.where, // "turso" = accounts are kept; "local file" = erased when the server restarts
+    accountsKeptAfterRestart: db.where === 'turso',
+    chatbotAI: Boolean(process.env.ANTHROPIC_API_KEY),
+  });
+});
+
 // ---------- Collective progress ----------
 
 app.get('/api/progress', async (_req, res) => {
