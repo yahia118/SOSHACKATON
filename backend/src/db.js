@@ -63,6 +63,7 @@ const SCHEMA = `
 `;
 
 // Creates the tables once (and adds the newer columns to older databases); every query waits for it.
+let initError = null;
 const ready = (async () => {
   await client.executeMultiple(SCHEMA);
   for (const col of ['time_key TEXT', 'store_key TEXT']) {
@@ -73,15 +74,33 @@ const ready = (async () => {
     }
   }
   await client.execute('CREATE INDEX IF NOT EXISTS donations_time_key ON donations (time_key)');
-})();
+})().catch((e) => {
+  // Keep the server up and explain the problem on /api/health instead of crashing on start
+  // (a crash makes Render silently keep the previous version running).
+  initError = e;
+  console.error(`DATABASE ERROR (${remote ? 'turso' : 'local file'}): ${e.message}`);
+});
 
 async function query(sql, args = []) {
   await ready;
+  if (initError) throw initError;
   return client.execute({ sql, args });
+}
+
+// Short, secret-free description of a database problem, for /api/health.
+function problem() {
+  if (!initError) return null;
+  return String(initError.message || initError).replace(/[A-Za-z0-9_-]{40,}/g, '[hidden]').slice(0, 300);
 }
 
 module.exports = {
   where: remote ? 'turso' : 'local file',
+  problem,
+  configured: {
+    TURSO_DATABASE_URL: Boolean(remote),
+    TURSO_AUTH_TOKEN: Boolean(process.env.TURSO_AUTH_TOKEN),
+    urlLooksRight: remote ? /^(libsql|https|wss):\/\/[^\s]+$/.test(remote) : null,
+  },
   ready,
   // First row (or undefined)
   get: async (sql, ...args) => (await query(sql, args)).rows[0],

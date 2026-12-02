@@ -110,11 +110,15 @@ app.post('/api/me/goal/cancel', auth.requireUser, async (req, res) => {
 });
 
 // ---------- Health: which database is in use (no secrets) ----------
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', async (_req, res) => {
+  await db.ready;
+  const problem = db.problem();
   res.json({
-    ok: true,
+    ok: !problem,
     database: db.where, // "turso" = accounts are kept; "local file" = erased when the server restarts
-    accountsKeptAfterRestart: db.where === 'turso',
+    accountsKeptAfterRestart: db.where === 'turso' && !problem,
+    databaseProblem: problem, // e.g. a wrong Turso URL or token (never shows the token)
+    settingsSeen: db.configured, // which settings the server actually received (true/false only)
     chatbotAI: Boolean(process.env.ANTHROPIC_API_KEY),
   });
 });
