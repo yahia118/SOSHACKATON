@@ -1,22 +1,32 @@
-// SQLite database (built into Node 22, no native module to install).
-// What is stored, and nothing else (rule Q6):
+// Database. What is stored, and nothing else (rule Q6):
 //  - users: email + salted password hash
 //  - sessions: random login token
 //  - donations: amount, scan time, and a SHA-256 fingerprint of the receipt
-//    (never the photo, the store, the ticket number or the receipt text).
+//    (never the photo, the store, the ticket number or the receipt text)
+//  - user_goals: the personal goal a donor picked
+//
+// Where the data lives:
+//  - TURSO_DATABASE_URL set (+ TURSO_AUTH_TOKEN): a Turso database (hosted SQLite). Use this in
+//    production: free hosts like Render wipe their disk on every restart, which erased accounts.
+//  - otherwise: a local SQLite file (DB_FILE, default backend/data/sos.db), for development and tests.
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
+const { createClient } = require('@libsql/client');
 
-const DB_FILE = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'sos.db');
-fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+const remote = process.env.TURSO_DATABASE_URL;
+let url;
+if (remote) {
+  url = remote;
+} else {
+  const file = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'sos.db');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  url = `file:${file}`;
+}
 
-const db = new DatabaseSync(DB_FILE);
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA foreign_keys = ON;
+const client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN || undefined });
 
+const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     email      TEXT NOT NULL UNIQUE,
@@ -48,6 +58,26 @@ db.exec(`
     fingerprint TEXT NOT NULL UNIQUE,
     scanned_at  TEXT NOT NULL DEFAULT (datetime('now'))
   );
-`);
+`;
 
-module.exports = db;
+// Creates the tables once; every query waits for it.
+const ready = client.executeMultiple(SCHEMA);
+
+async function query(sql, args = []) {
+  await ready;
+  return client.execute({ sql, args });
+}
+
+module.exports = {
+  where: remote ? 'turso' : 'local file',
+  ready,
+  // First row (or undefined)
+  get: async (sql, ...args) => (await query(sql, args)).rows[0],
+  // All rows
+  all: async (sql, ...args) => (await query(sql, args)).rows,
+  // INSERT / UPDATE / DELETE → { lastInsertRowid: number, changes: number }
+  run: async (sql, ...args) => {
+    const r = await query(sql, args);
+    return { lastInsertRowid: r.lastInsertRowid === undefined ? 0 : Number(r.lastInsertRowid), changes: r.rowsAffected };
+  },
+};

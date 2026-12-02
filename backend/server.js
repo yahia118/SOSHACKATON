@@ -52,32 +52,31 @@ const upload = multer({
 
 // ---------- Accounts ----------
 
-app.post('/api/auth/signup', (req, res) => {
+app.post('/api/auth/signup', async (req, res) => {
   const { email, password } = req.body || {};
-  const result = auth.createUser(email, password);
+  const result = await auth.createUser(email, password);
   if (result.error) return res.status(400).json({ ok: false, code: result.error });
-  auth.startSession(res, result.userId);
+  await auth.startSession(res, result.userId);
   res.json({ ok: true });
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body || {};
-  const result = auth.checkLogin(email, password);
+  const result = await auth.checkLogin(email, password);
   if (result.error) return res.status(401).json({ ok: false, code: result.error });
-  auth.startSession(res, result.userId);
+  await auth.startSession(res, result.userId);
   res.json({ ok: true });
 });
 
-app.post('/api/auth/logout', (req, res) => {
-  auth.endSession(req, res);
+app.post('/api/auth/logout', async (req, res) => {
+  await auth.endSession(req, res);
   res.json({ ok: true });
 });
 
-app.get('/api/me', (req, res) => {
+app.get('/api/me', async (req, res) => {
   if (!req.user) return res.json({ ok: true, user: null });
-  const donations = db
-    .prepare('SELECT millimes, scanned_at FROM donations WHERE user_id = ? ORDER BY scanned_at DESC, id DESC')
-    .all(req.user.id);
+  const donations = await db.all(
+    'SELECT millimes, scanned_at FROM donations WHERE user_id = ? ORDER BY scanned_at DESC, id DESC', req.user.id);
   const totalMillimes = donations.reduce((s, d) => s + Number(d.millimes), 0);
   res.json({
     ok: true,
@@ -87,8 +86,8 @@ app.get('/api/me', (req, res) => {
       totalMillimes,
       receipts: donations.length,
       donations: donations.map((d) => ({ millimes: Number(d.millimes), scannedAt: d.scanned_at })),
-      goal: goals.active(req.user.id),
-      achievedGoals: goals.achieved(req.user.id),
+      goal: await goals.active(req.user.id),
+      achievedGoals: await goals.achieved(req.user.id),
     },
   });
 });
@@ -99,21 +98,21 @@ app.get('/api/goals/options', (_req, res) => {
   res.json({ ok: true, options: goals.options(), customMaxDT: config.PERSONAL_CUSTOM_MAX_DT });
 });
 
-app.post('/api/me/goal', auth.requireUser, (req, res) => {
-  const result = goals.choose(req.user.id, req.body || {});
+app.post('/api/me/goal', auth.requireUser, async (req, res) => {
+  const result = await goals.choose(req.user.id, req.body || {});
   if (result.error) return res.status(400).json({ ok: false, code: result.error });
   res.json({ ok: true, goal: result.goal });
 });
 
-app.post('/api/me/goal/cancel', auth.requireUser, (req, res) => {
-  goals.cancel(req.user.id);
+app.post('/api/me/goal/cancel', auth.requireUser, async (req, res) => {
+  await goals.cancel(req.user.id);
   res.json({ ok: true });
 });
 
 // ---------- Collective progress ----------
 
-app.get('/api/progress', (_req, res) => {
-  res.json({ ok: true, progress: currentProgress() });
+app.get('/api/progress', async (_req, res) => {
+  res.json({ ok: true, progress: await currentProgress() });
 });
 
 // ---------- Receipt scan (logged-in donors only) ----------
@@ -143,24 +142,22 @@ app.post('/api/receipts', auth.requireUser, (req, res, next) => {
     });
     if (problem) return res.status(422).json({ ok: false, code: problem, read });
 
-    const before = currentProgress();
-    const personalBefore = goals.active(req.user.id);
-    const existing = db
-      .prepare('SELECT user_id, scanned_at FROM donations WHERE fingerprint = ?')
-      .get(parsed.fingerprint);
+    const before = await currentProgress();
+    const personalBefore = await goals.active(req.user.id);
+    const existing = await db.get('SELECT user_id, scanned_at FROM donations WHERE fingerprint = ?', parsed.fingerprint);
     if (existing) {
       return res.status(409).json({
         ok: false,
         code: 'ALREADY_USED',
         scannedAt: existing.scanned_at,
-        byYou: existing.user_id === req.user.id,
+        byYou: Number(existing.user_id) === req.user.id,
         read,
       });
     }
 
     try {
-      db.prepare('INSERT INTO donations (user_id, millimes, fingerprint) VALUES (?, ?, ?)')
-        .run(req.user.id, parsed.donationMillimes, parsed.fingerprint);
+      await db.run('INSERT INTO donations (user_id, millimes, fingerprint) VALUES (?, ?, ?)',
+        req.user.id, parsed.donationMillimes, parsed.fingerprint);
     } catch (e) {
       if (/UNIQUE/i.test(String(e.message))) {
         return res.status(409).json({ ok: false, code: 'ALREADY_USED', byYou: false, read });
@@ -168,9 +165,9 @@ app.post('/api/receipts', auth.requireUser, (req, res, next) => {
       throw e;
     }
 
-    const personal = goals.afterDonation(req.user.id);
+    const personal = await goals.afterDonation(req.user.id);
     res.json({
-      ok: true, read, before, after: currentProgress(),
+      ok: true, read, before, after: await currentProgress(),
       personal: { before: personalBefore, after: personal.goal, reached: personal.reached },
     });
   } catch (e) {
@@ -195,8 +192,8 @@ function chatAllowed(ip) {
 app.post('/api/chat', async (req, res, next) => {
   try {
     if (!chatAllowed(req.ip)) return res.status(429).json({ ok: false, code: 'TOO_MANY_QUESTIONS' });
-    const { message, history } = req.body || {};
-    const reply = await chatbot.ask(message, history);
+    const { message, history, lang } = req.body || {};
+    const reply = await chatbot.ask(message, history, lang === 'fr' ? 'fr' : 'ar');
     res.json({ ok: true, ...reply });
   } catch (e) {
     next(e);
@@ -215,7 +212,10 @@ app.use((err, _req, res, _next) => {
 const PORT = Number(process.env.PORT) || 3000;
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`SOS Merci running on http://localhost:${PORT}`);
+    console.log(`SOS Merci running on http://localhost:${PORT} (database: ${db.where})`);
+    if (db.where !== 'turso' && process.env.NODE_ENV === 'production') {
+      console.warn('WARNING: no TURSO_DATABASE_URL - accounts are stored on this server\'s disk and are lost when it restarts.');
+    }
     warmUp().then(() => console.log('OCR ready')).catch((e) => console.error('OCR failed to start', e));
   });
 }

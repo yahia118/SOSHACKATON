@@ -26,29 +26,32 @@ function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
 
-function createUser(email, password) {
+async function createUser(email, password) {
   email = normalizeEmail(email);
   if (!EMAIL_RE.test(email)) return { error: 'BAD_EMAIL' };
   if (typeof password !== 'string' || password.length < MIN_PASSWORD) return { error: 'SHORT_PASSWORD' };
-  const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+  const exists = await db.get('SELECT id FROM users WHERE email = ?', email);
   if (exists) return { error: 'EMAIL_TAKEN' };
-  const { lastInsertRowid } = db
-    .prepare('INSERT INTO users (email, pass_hash) VALUES (?, ?)')
-    .run(email, hashPassword(password));
-  return { userId: Number(lastInsertRowid) };
+  try {
+    const { lastInsertRowid } = await db.run('INSERT INTO users (email, pass_hash) VALUES (?, ?)', email, hashPassword(password));
+    return { userId: Number(lastInsertRowid) };
+  } catch (e) {
+    if (/UNIQUE/i.test(String(e.message))) return { error: 'EMAIL_TAKEN' };
+    throw e;
+  }
 }
 
-function checkLogin(email, password) {
-  const user = db.prepare('SELECT id, pass_hash FROM users WHERE email = ?').get(normalizeEmail(email));
+async function checkLogin(email, password) {
+  const user = await db.get('SELECT id, pass_hash FROM users WHERE email = ?', normalizeEmail(email));
   if (!user || typeof password !== 'string' || !verifyPassword(password, user.pass_hash)) {
     return { error: 'BAD_LOGIN' };
   }
-  return { userId: user.id };
+  return { userId: Number(user.id) };
 }
 
-function startSession(res, userId) {
+async function startSession(res, userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  db.prepare('INSERT INTO sessions (token, user_id) VALUES (?, ?)').run(token, userId);
+  await db.run('INSERT INTO sessions (token, user_id) VALUES (?, ?)', token, userId);
   res.cookie(COOKIE, token, {
     httpOnly: true,
     // Frontend on another site (FRONTEND_ORIGIN set): the cookie must be SameSite=None + Secure.
@@ -58,9 +61,9 @@ function startSession(res, userId) {
   });
 }
 
-function endSession(req, res) {
+async function endSession(req, res) {
   const token = readToken(req);
-  if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  if (token) await db.run('DELETE FROM sessions WHERE token = ?', token);
   res.clearCookie(COOKIE, {
     sameSite: process.env.FRONTEND_ORIGIN ? 'none' : 'lax',
     secure: Boolean(process.env.FRONTEND_ORIGIN) || process.env.NODE_ENV === 'production',
@@ -77,15 +80,17 @@ function readToken(req) {
 }
 
 // Express middleware: sets req.user = { id, email } when logged in.
-function loadUser(req, _res, next) {
-  const token = readToken(req);
-  if (token) {
-    const row = db
-      .prepare('SELECT u.id, u.email, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?')
-      .get(token);
-    if (row) req.user = row;
+async function loadUser(req, _res, next) {
+  try {
+    const token = readToken(req);
+    if (token) {
+      const row = await db.get('SELECT u.id, u.email, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?', token);
+      if (row) req.user = { id: Number(row.id), email: row.email, created_at: row.created_at };
+    }
+    next();
+  } catch (e) {
+    next(e);
   }
-  next();
 }
 
 function requireUser(req, res, next) {

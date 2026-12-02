@@ -4,8 +4,8 @@
 const { GOALS, DEMO_BASELINE_DT } = require('./config');
 const db = require('./db');
 
-function realTotalMillimes() {
-  const row = db.prepare('SELECT COALESCE(SUM(millimes), 0) AS total FROM donations').get();
+async function realTotalMillimes() {
+  const row = await db.get('SELECT COALESCE(SUM(millimes), 0) AS total FROM donations');
   return Number(row.total);
 }
 
@@ -38,8 +38,8 @@ function computeProgress(poolDT) {
   };
 }
 
-function currentProgress(extraMillimes = 0) {
-  const poolDT = DEMO_BASELINE_DT + (realTotalMillimes() + extraMillimes) / 1000;
+async function currentProgress(extraMillimes = 0) {
+  const poolDT = DEMO_BASELINE_DT + ((await realTotalMillimes()) + extraMillimes) / 1000;
   return { ...computeProgress(poolDT), demoBaselineDT: DEMO_BASELINE_DT };
 }
 

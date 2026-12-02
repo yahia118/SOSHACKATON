@@ -8,15 +8,15 @@ function options() {
   return PERSONAL_GOALS.map((g) => ({ id: g.id, title: g.title, targetMillimes: g.targetDT * 1000, img: g.img, note: g.note }));
 }
 
-function lastDonationId(userId) {
-  return Number(db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM donations WHERE user_id = ?').get(userId).id);
+async function lastDonationId(userId) {
+  return Number((await db.get('SELECT COALESCE(MAX(id), 0) AS id FROM donations WHERE user_id = ?', userId)).id);
 }
 
-function withProgress(row) {
+async function withProgress(row) {
   if (!row) return null;
-  const sum = Number(db
-    .prepare('SELECT COALESCE(SUM(millimes), 0) AS s FROM donations WHERE user_id = ? AND id > ?')
-    .get(row.user_id, row.after_donation_id).s);
+  const sum = Number((await db.get(
+    'SELECT COALESCE(SUM(millimes), 0) AS s FROM donations WHERE user_id = ? AND id > ?',
+    row.user_id, row.after_donation_id)).s);
   const target = Number(row.target_millimes);
   return {
     id: Number(row.id),
@@ -31,22 +31,20 @@ function withProgress(row) {
   };
 }
 
-function active(userId) {
-  return withProgress(db
-    .prepare('SELECT * FROM user_goals WHERE user_id = ? AND completed_at IS NULL ORDER BY id DESC LIMIT 1')
-    .get(userId));
+async function active(userId) {
+  return withProgress(await db.get(
+    'SELECT * FROM user_goals WHERE user_id = ? AND completed_at IS NULL ORDER BY id DESC LIMIT 1', userId));
 }
 
-function achieved(userId) {
-  return db
-    .prepare('SELECT * FROM user_goals WHERE user_id = ? AND completed_at IS NOT NULL ORDER BY id DESC LIMIT 20')
-    .all(userId)
+async function achieved(userId) {
+  return (await db.all(
+    'SELECT * FROM user_goals WHERE user_id = ? AND completed_at IS NOT NULL ORDER BY id DESC LIMIT 20', userId))
     .map((r) => ({ title: r.title, targetMillimes: Number(r.target_millimes), completedAt: r.completed_at }));
 }
 
 // Choose a goal: { goalId } from the list, or { customDT } for a custom amount.
 // Replaces the current (not reached) goal.
-function choose(userId, { goalId, customDT } = {}) {
+async function choose(userId, { goalId, customDT } = {}) {
   let id, title, targetDT;
   if (goalId === 'custom') {
     targetDT = Math.round(Number(customDT));
@@ -58,23 +56,24 @@ function choose(userId, { goalId, customDT } = {}) {
     if (!g) return { error: 'UNKNOWN_GOAL' };
     ({ id, title, targetDT } = g);
   }
-  db.prepare('DELETE FROM user_goals WHERE user_id = ? AND completed_at IS NULL').run(userId);
-  db.prepare('INSERT INTO user_goals (user_id, goal_id, title, target_millimes, after_donation_id) VALUES (?, ?, ?, ?, ?)')
-    .run(userId, id, title, targetDT * 1000, lastDonationId(userId));
-  return { goal: active(userId) };
+  const after = await lastDonationId(userId);
+  await db.run('DELETE FROM user_goals WHERE user_id = ? AND completed_at IS NULL', userId);
+  await db.run('INSERT INTO user_goals (user_id, goal_id, title, target_millimes, after_donation_id) VALUES (?, ?, ?, ?, ?)',
+    userId, id, title, targetDT * 1000, after);
+  return { goal: await active(userId) };
 }
 
-function cancel(userId) {
-  db.prepare('DELETE FROM user_goals WHERE user_id = ? AND completed_at IS NULL').run(userId);
+async function cancel(userId) {
+  await db.run('DELETE FROM user_goals WHERE user_id = ? AND completed_at IS NULL', userId);
 }
 
 // After a new donation: mark the active goal reached if it is full. Returns its new state.
-function afterDonation(userId) {
-  const g = active(userId);
+async function afterDonation(userId) {
+  const g = await active(userId);
   if (!g) return { goal: null, reached: false };
   if (g.progressMillimes >= g.targetMillimes) {
-    db.prepare("UPDATE user_goals SET completed_at = datetime('now') WHERE id = ?").run(g.id);
-    const done = withProgress(db.prepare('SELECT * FROM user_goals WHERE id = ?').get(g.id));
+    await db.run("UPDATE user_goals SET completed_at = datetime('now') WHERE id = ?", g.id);
+    const done = await withProgress(await db.get('SELECT * FROM user_goals WHERE id = ?', g.id));
     return { goal: done, reached: true };
   }
   return { goal: g, reached: false };
