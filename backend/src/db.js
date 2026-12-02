@@ -14,7 +14,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createClient } = require('@libsql/client');
 
-const remote = process.env.TURSO_DATABASE_URL;
+// Settings pasted into a hosting dashboard often carry a hidden space or line break
+// (e.g. "libsql://….turso.io\n"), which makes the URL invalid: trim them.
+const clean = (v) => (v ? String(v).trim().replace(/^["']|["']$/g, '').trim() : '');
+const remote = clean(process.env.TURSO_DATABASE_URL);
+const token = clean(process.env.TURSO_AUTH_TOKEN).replace(/^Bearer\s+/i, '');
 let url;
 if (remote) {
   url = remote;
@@ -24,7 +28,14 @@ if (remote) {
   url = `file:${file}`;
 }
 
-const client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN || undefined });
+let client = null;
+let initError = null;
+try {
+  client = createClient({ url, authToken: token || undefined });
+} catch (e) {
+  initError = e; // e.g. an invalid TURSO_DATABASE_URL: reported on /api/health instead of crashing
+  console.error(`DATABASE ERROR (turso): ${e.message}`);
+}
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
@@ -63,8 +74,8 @@ const SCHEMA = `
 `;
 
 // Creates the tables once (and adds the newer columns to older databases); every query waits for it.
-let initError = null;
 const ready = (async () => {
+  if (initError) return;
   await client.executeMultiple(SCHEMA);
   for (const col of ['time_key TEXT', 'store_key TEXT']) {
     try {
@@ -98,7 +109,7 @@ module.exports = {
   problem,
   configured: {
     TURSO_DATABASE_URL: Boolean(remote),
-    TURSO_AUTH_TOKEN: Boolean(process.env.TURSO_AUTH_TOKEN),
+    TURSO_AUTH_TOKEN: Boolean(token),
     urlLooksRight: remote ? /^(libsql|https|wss):\/\/[^\s]+$/.test(remote) : null,
   },
   ready,
