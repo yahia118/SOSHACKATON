@@ -67,7 +67,7 @@
           <div class="card lockcard" data-when="guest">
             <div class="lk"><svg width="26" height="26"><use href="#i-lock"/></svg><i><svg width="11" height="11"><use href="#i-heart"/></svg></i></div>
             <h3>مسح الوصل للأعضاء فقط</h3>
-            <p style="font-size:13px">سجّل الدخول لتمسح وصلك وتتابع أثر تبرعاتك.</p>
+            <p style="font-size:13px">سجّل الدخول لتمسح وصلك، وتختار هدفك الشخصي وتتابع تقدّمك نحوه.</p>
             <a class="btn pri mt12" href="#/login" style="min-height:50px;font-size:16px"><svg width="20" height="20"><use href="#i-login"/></svg>تسجيل الدخول</a>
             <a class="btn ghost" href="#/signup">ليس لديك حساب؟ أنشئ حساباً</a>
           </div>
@@ -87,9 +87,14 @@
         </div>
       </div>
 
+      <div class="card mt16 pg-card" data-when="user">
+        <div class="row"><h3>هدفي الشخصي</h3><span class="chip demo-c">أسعار تجريبية</span></div>
+        <div data-personal></div>
+      </div>
+
       <div class="card mt16 goals-card">
         <div class="row"><h3>أهدافنا معاً</h3><span class="chip demo-c">بيانات تجريبية</span></div>
-        <p class="desk-only" style="font-size:13.5px;margin-top:4px">الأهداف تُفتح واحداً بعد الآخر: 20 قلماً، ثم 10 كتب، ثم حافلة.</p>
+        <p class="desk-only" style="font-size:13.5px;margin-top:4px">مجموع تبرعات الجميع يفتح الأهداف واحداً بعد الآخر: 100 000 قلم، ثم 100 000 كتاب، ثم 10 حافلات.</p>
         <div class="items" data-goals></div>
       </div>
 
@@ -210,6 +215,7 @@
             <div class="row"><h3>أهدافنا معاً</h3><span class="chip demo-c">بيانات تجريبية</span></div>
             <div class="items" id="ty-goals"></div>
           </div>
+          <div class="card mt16 pg-card" id="ty-personal"></div>
           <button class="btn pri mt16" id="btn-share"><svg width="22" height="22"><use href="#i-share"/></svg>شارك بطاقة الشكر</button>
           <a class="btn ghost" href="#/">العودة إلى الرئيسية</a>
         </div>
@@ -256,7 +262,7 @@
         <div class="op-step"><div class="n">1</div><div><h3><svg width="20" height="20"><use href="#i-cart"/></svg>تتسوّق</h3><p style="font-size:13.5px">في إحدى المساحات التجارية الشريكة.</p></div></div>
         <div class="op-step"><div class="n">2</div><div><h3><svg width="20" height="20"><use href="#i-coin"/></svg>تضيف ديناراً في الكاسة</h3><p style="font-size:13.5px">يظهر على وصلك سطر «Don volontaire SOS».</p></div></div>
         <div class="op-step"><div class="n" style="background:var(--navy)">3</div><div><h3><svg width="20" height="20"><use href="#i-login"/></svg>تسجّل الدخول وتمسح وصلك</h3><p style="font-size:13.5px">نتحقق من التبرع ومن التاريخ، ومن أن الوصل لم يُستعمل من قبل.</p></div></div>
-        <div class="op-step"><div class="n">4</div><div><h3><svg width="20" height="20"><use href="#i-heart-o"/></svg>نقول لك شكراً</h3><p style="font-size:13.5px">ونريك كيف يقرّبنا دينارك من 20 قلماً، ثم 10 كتب، ثم حافلة.</p></div></div>
+        <div class="op-step"><div class="n">4</div><div><h3><svg width="20" height="20"><use href="#i-heart-o"/></svg>نقول لك شكراً</h3><p style="font-size:13.5px">ونريك كيف يقرّبنا دينارك من 100 000 قلم، ثم 100 000 كتاب، ثم 10 حافلات، ومن هدفك الشخصي.</p></div></div>
       </div>
       <div class="dinar-bottom mt16">
         <div class="note grey"><svg width="20" height="20"><use href="#i-info"/></svg><span>هذا الموقع يشكر فقط: لا دفع ولا جمع للتبرعات هنا. التبرع يتم في الكاسة فقط.</span></div>
@@ -279,9 +285,19 @@
           </div>
           <button class="btn sec mt16" id="btn-logout"><svg width="20" height="20"><use href="#i-logout"/></svg>تسجيل الخروج</button>
         </div>
-        <div class="card list">
-          <h3 style="margin-bottom:4px">سجل تبرعاتي</h3>
-          <div id="acc-list"></div>
+        <div class="acc-main">
+          <div class="card pg-card">
+            <div class="row"><h3>هدفي الشخصي</h3><span class="chip demo-c">أسعار تجريبية</span></div>
+            <div data-personal></div>
+          </div>
+          <div class="card list mt16" id="acc-achieved-card" hidden>
+            <h3 style="margin-bottom:4px">أهدافي المحقّقة 🏆</h3>
+            <div id="acc-achieved"></div>
+          </div>
+          <div class="card list mt16">
+            <h3 style="margin-bottom:4px">سجل تبرعاتي</h3>
+            <div id="acc-list"></div>
+          </div>
         </div>
       </div>
     </section>

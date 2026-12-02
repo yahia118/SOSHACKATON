@@ -30,6 +30,17 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
+  CREATE TABLE IF NOT EXISTS user_goals (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    goal_id        TEXT NOT NULL,
+    title          TEXT NOT NULL,
+    target_millimes INTEGER NOT NULL,
+    after_donation_id INTEGER NOT NULL DEFAULT 0, -- only receipts scanned after choosing count
+    started_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    completed_at   TEXT
+  );
+
   CREATE TABLE IF NOT EXISTS donations (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

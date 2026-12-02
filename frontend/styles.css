@@ -209,7 +209,7 @@ footer.legal a{color:var(--blue)}
 .thanks-grid .ty-side{margin-top:12px;text-align:right}
 .impact-grid>*+*{margin-top:16px}
 .dinar-bottom>*+*{margin-top:16px}
-.acc-grid .list{margin-top:16px}
+.acc-main{margin-top:16px}
 .hero-proverb{margin-top:18px;display:inline-block;background:rgba(200,42,69,.85);color:#fff;font-weight:800;border-radius:99px;padding:6px 18px;font-size:17px}
 .how-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .how{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:4px;color:var(--rose);position:relative}
@@ -299,7 +299,8 @@ footer.legal a{color:var(--blue)}
   /* account */
   .acc-grid{display:grid;grid-template-columns:360px 1fr;gap:28px;align-items:start}
   .acc-side{background:#fff;border:1px solid var(--line);border-radius:24px;padding:28px 20px;position:sticky;top:120px}
-  .acc-grid .list{margin-top:0;padding:24px}
+  .acc-main{margin-top:0}
+  .acc-main .card{padding:24px}
 
   footer.legal{max-width:1180px;margin:0 auto;padding:16px 32px 28px;border-top:1px solid var(--line);width:100%}
   .toast{bottom:32px}
@@ -382,4 +383,41 @@ body:has(#tabs[hidden]) .kh{bottom:16px}
 @media (max-width:420px){
   .kh-fab-label{display:none}
   .kh-fab{padding:4px}
+}
+
+/* ---------- Personal goal («هدفي الشخصي») ---------- */
+.pg-hint{font-size:13px;margin-top:4px}
+.pg-options{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.pg-opt{background:#fff;border:1.5px solid var(--line);border-radius:16px;overflow:hidden;text-align:right;display:flex;flex-direction:column;transition:border-color .15s,transform .1s}
+.pg-opt:hover{border-color:var(--rose)}
+.pg-opt:active{transform:scale(.98)}
+.pg-opt .ph{height:70px;background-size:cover;background-position:center}
+.pg-opt .bd{padding:8px 10px 10px}
+.pg-opt b{display:block;font-size:13.5px;color:var(--ink);line-height:1.4}
+.pg-opt .price{display:inline-block;margin-top:4px;font-weight:800;color:var(--rose);font-size:14px}
+.pg-opt small{display:block;font-size:11px;color:var(--grey);line-height:1.4;margin-top:2px}
+.pg-custom .ph{display:grid;place-items:center;background:var(--rose-soft);color:var(--rose)}
+.pg-custom-row{display:flex;gap:6px;margin-top:6px;align-items:center}
+.pg-custom-row input{width:100%;min-width:0;height:36px;border:1.5px solid var(--line);border-radius:10px;padding:0 8px;font-size:14px;direction:ltr;text-align:center}
+.pg-custom-row button{flex:none;height:36px;padding:0 12px;border-radius:99px;background:var(--blue);color:#fff;font-family:var(--btn);font-weight:700;font-size:13px}
+.pg-active{display:flex;gap:12px;align-items:center;margin-top:12px}
+.pg-active .ph{width:84px;height:84px;border-radius:16px;background-size:cover;background-position:center;flex:none;background-color:var(--rose-soft);display:grid;place-items:center;color:var(--rose)}
+.pg-active .bd{flex:1;min-width:0}
+.pg-active b{font-size:15.5px;color:var(--ink);display:block}
+.pg-nums{display:flex;justify-content:space-between;align-items:baseline;margin-top:4px;font-size:13px;color:var(--grey)}
+.pg-nums strong{color:var(--rose);font-size:18px}
+.pg-bar{height:12px;border-radius:99px;background:var(--rose-soft);position:relative;overflow:hidden;margin-top:6px}
+.pg-bar i{position:absolute;top:0;bottom:0;right:0;background:linear-gradient(270deg,var(--rose),#e8586f);border-radius:99px;transition:width 1.2s ease}
+.pg-bar em{position:absolute;top:0;bottom:0;background:var(--navy);border-radius:99px;transition:width 1.2s ease .3s}
+.pg-left{font-size:13px;color:var(--ink);margin-top:6px;font-weight:700}
+.pg-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.pg-actions button,.pg-actions a{font-family:var(--btn);font-weight:700;font-size:13px;border-radius:99px;padding:6px 14px;border:1.5px solid var(--line);color:var(--ink);background:#fff}
+.pg-actions .main{background:var(--blue);border-color:var(--blue);color:#fff}
+.pg-reached{background:var(--rose-soft);border:1.5px dashed #eaa3b0;border-radius:16px;padding:12px;text-align:center;margin-top:12px}
+.pg-reached b{display:block;color:var(--rose);font-size:17px}
+.pg-trophies{margin-top:10px;font-size:12.5px;color:var(--grey)}
+@media (min-width:960px){
+  .pg-options{grid-template-columns:repeat(4,1fr);gap:14px}
+  .pg-opt .ph{height:110px}
+  .pg-active .ph{width:120px;height:100px}
 }

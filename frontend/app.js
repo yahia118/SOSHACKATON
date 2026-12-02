@@ -71,7 +71,11 @@ function fmtPct(x) {
   if (x >= 1) return `${(Math.floor(x * 10) / 10).toFixed(1)}%`;
   return `${Math.max(0.001, Math.floor(x * 1000) / 1000).toFixed(3)}%`;
 }
-function goalSub(g) { return g.id === 'bus' ? fmtPct(g.percentExact) : `${g.units} / ${g.count}`; }
+const fmtN = (n) => String(Math.floor(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function goalSub(g) {
+  const count = `${fmtN(g.units)} / ${fmtN(g.count)}`;
+  return g.id === 'bus' ? `${count} · ${fmtPct(g.percentExact)}` : count;
+}
 
 function goalCards(progress, before) {
   if (!progress) return '';
@@ -98,6 +102,12 @@ function animateBars(root) {
   }));
 }
 
+function animatePersonal(root) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    $$('.pg-bar em[data-w]', root).forEach((em) => { em.style.width = em.dataset.w + '%'; });
+  }));
+}
+
 function renderGoals() { $$('[data-goals]').forEach((el) => { el.innerHTML = goalCards(state.progress); }); }
 
 function renderImpact() {
@@ -113,6 +123,98 @@ function renderImpact() {
       <small>${detail[g.id] || ''}${g.id === 'bus' ? ` · ${(g.costDT).toLocaleString('fr-FR')} د.ت` : ''}${g.done ? ' · ✓ تم' : ''}</small>
       <div class="bar"><i style="width:${(g.filledDT / g.costDT) * 100}%"></i></div></div></div>`).join('');
 }
+
+// ---------- Personal goal («هدفي الشخصي») ----------
+// The donor picks a goal; receipts scanned after choosing it fill it.
+state.goalOptions = null;
+state.pgChanging = false;
+
+async function loadGoalOptions() {
+  if (!state.goalOptions) {
+    const r = await api('/api/goals/options');
+    state.goalOptions = r.ok ? r : { options: [], customMaxDT: 10000 };
+  }
+  return state.goalOptions;
+}
+
+function pgChooser() {
+  const o = state.goalOptions || { options: [], customMaxDT: 10000 };
+  return `<p class="pg-hint">اختر هدفاً لك وحدك: كل وصل تمسحه <b>بعد</b> اختياره يقرّبك منه.</p>
+    <div class="pg-options">
+      ${o.options.map((g) => `<button type="button" class="pg-opt" data-pg-choose="${esc(g.id)}">
+        <div class="ph" style="background-image:url(${g.img})"></div>
+        <div class="bd"><b>${esc(g.title)}</b><span class="price">${dt(g.targetMillimes)} د.ت</span><small>${esc(g.note || '')}</small></div></button>`).join('')}
+      <div class="pg-opt pg-custom">
+        <div class="ph">${icon('i-heart', 34)}</div>
+        <div class="bd"><b>هدفي الخاص</b><small>اكتب المبلغ اللي تحب توصللو</small>
+          <div class="pg-custom-row"><input type="number" min="1" max="${o.customMaxDT}" step="1" placeholder="د.ت" aria-label="المبلغ بالدينار" data-pg-amount><button type="button" data-pg-custom>اختر</button></div></div>
+      </div>
+    </div>
+    ${state.me && state.me.goal ? '<div class="pg-actions"><button type="button" data-pg-keep>رجوع لهدفي الحالي</button></div>' : ''}`;
+}
+
+function pgActive(g, before) {
+  const pct = (g.progressMillimes / g.targetMillimes) * 100;
+  const fromPct = before ? (before.progressMillimes / before.targetMillimes) * 100 : pct;
+  const left = g.targetMillimes - g.progressMillimes;
+  return `<div class="pg-active">
+      <div class="ph" style="${g.img ? `background-image:url(${g.img})` : ''}">${g.img ? '' : icon('i-heart', 34)}</div>
+      <div class="bd"><b>${esc(g.title)}</b>
+        <div class="pg-nums"><span><strong class="ltr">${dt(g.progressMillimes)}</strong> / <span class="ltr">${dt(g.targetMillimes)}</span> د.ت</span><span class="ltr">${Math.floor(pct)}%</span></div>
+        <div class="pg-bar"><i style="width:${before ? fromPct : pct}%"></i>${before && pct > fromPct ? `<em style="right:${fromPct}%;width:0" data-w="${pct - fromPct}"></em>` : ''}</div>
+        <div class="pg-left">${left > 0 ? `باقي لك <span class="ltr">${dt(left)}</span> د.ت ♥` : 'حققت هدفك! 🎉'}</div>
+      </div></div>`;
+}
+
+function renderPersonal() {
+  const me = state.me;
+  if (!me) return;
+  const trophies = me.achievedGoals && me.achievedGoals.length ? `<div class="pg-trophies">🏆 أهداف حقّقتها: ${me.achievedGoals.length}</div>` : '';
+  const html = me.goal && !state.pgChanging
+    ? pgActive(me.goal) + `<div class="pg-actions"><a class="main" href="#/scan">${icon('i-cam', 16)} امسح وصلاً</a><button type="button" data-pg-change>تغيير الهدف</button><button type="button" data-pg-cancel>إلغاء</button></div>` + trophies
+    : pgChooser() + trophies;
+  $$('[data-personal]').forEach((el) => { el.innerHTML = html; });
+  // Account: achieved goals list
+  const card = $('#acc-achieved-card');
+  if (card) {
+    const list = me.achievedGoals || [];
+    card.hidden = !list.length;
+    $('#acc-achieved').innerHTML = list.map((g) => {
+      const when = parseUTC(g.completedAt);
+      return `<div class="it"><div class="d">🏆</div><div><b>${esc(g.title)}</b><small class="ltr">${fmtDate(when)}</small></div><span class="amt ltr">${dt3(g.targetMillimes)} DT</span></div>`;
+    }).join('');
+  }
+}
+
+async function chooseGoal(body) {
+  const r = await postJSON('/api/me/goal', body);
+  if (!r.ok) {
+    const max = (state.goalOptions && state.goalOptions.customMaxDT) || 10000;
+    return toast(r.code === 'BAD_AMOUNT' ? `اكتب مبلغاً بين 1 و ${max} د.ت` : 'ما نجمناش نسجلو الهدف، عاود.');
+  }
+  state.pgChanging = false;
+  await loadMe();
+  renderPersonal();
+  toast('تم! هدفك الجديد مسجّل ♥');
+}
+
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('[data-pg-choose],[data-pg-custom],[data-pg-change],[data-pg-cancel],[data-pg-keep]');
+  if (!t) return;
+  if (t.dataset.pgChoose) return chooseGoal({ goalId: t.dataset.pgChoose });
+  if (t.hasAttribute('data-pg-custom')) {
+    const input = t.parentElement.querySelector('[data-pg-amount]');
+    return chooseGoal({ goalId: 'custom', customDT: Number(input.value) });
+  }
+  if (t.hasAttribute('data-pg-change')) { state.pgChanging = true; await loadGoalOptions(); return renderPersonal(); }
+  if (t.hasAttribute('data-pg-keep')) { state.pgChanging = false; return renderPersonal(); }
+  if (t.hasAttribute('data-pg-cancel')) {
+    await postJSON('/api/me/goal/cancel', {});
+    await loadMe();
+    await loadGoalOptions();
+    renderPersonal();
+  }
+});
 
 // ---------- Header, tabs, user data ----------
 function renderChrome(view) {
@@ -149,6 +251,8 @@ function renderChrome(view) {
       since: fmtMonth(parseUTC(me.memberSince)),
     };
     $$('[data-bind]').forEach((el) => { el.textContent = values[el.dataset.bind] ?? ''; });
+    renderPersonal();
+    if (!me.goal && !state.goalOptions) loadGoalOptions().then(renderPersonal);
   }
 }
 
@@ -406,6 +510,19 @@ function renderThanks() {
   goals.innerHTML = goalCards(r.after, r.before);
   animateBars(goals);
   if (window.renderKidThanks) window.renderKidThanks($('#ty-kid'), millimes);
+
+  const pc = $('#ty-personal');
+  const p = r.personal || {};
+  if (p.after) {
+    pc.innerHTML = `<div class="row"><h3>هدفي الشخصي</h3><span class="chip demo-c">أسعار تجريبية</span></div>` +
+      (p.reached ? `<div class="pg-reached"><b>🎉 مبروك! حققت هدفك</b>${esc(p.after.title)}</div>` : '') +
+      pgActive(p.after, p.before) +
+      (p.reached ? `<div class="pg-actions"><a class="main" href="#/account">اختر هدفاً جديداً</a></div>` : '');
+    animatePersonal(pc);
+  } else {
+    pc.innerHTML = `<div class="row"><h3>هدفي الشخصي</h3></div><p class="pg-hint">ما عندكش هدف شخصي توّا. اختار هدف وتابع كيفاش وصولك تقرّبك منه ♥</p>
+      <div class="pg-actions"><a class="main" href="#/account">اختر هدفي</a></div>`;
+  }
   confetti();
 }
 

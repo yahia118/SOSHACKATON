@@ -13,6 +13,7 @@ const { parseReceipt, checkReceipt } = require('./src/receipt');
 const { readReceiptText, warmUp } = require('./src/ocr');
 const { currentProgress } = require('./src/progress');
 const chatbot = require('./src/chatbot');
+const goals = require('./src/goals');
 
 const app = express();
 app.disable('x-powered-by');
@@ -86,8 +87,27 @@ app.get('/api/me', (req, res) => {
       totalMillimes,
       receipts: donations.length,
       donations: donations.map((d) => ({ millimes: Number(d.millimes), scannedAt: d.scanned_at })),
+      goal: goals.active(req.user.id),
+      achievedGoals: goals.achieved(req.user.id),
     },
   });
+});
+
+// ---------- Personal goals ----------
+
+app.get('/api/goals/options', (_req, res) => {
+  res.json({ ok: true, options: goals.options(), customMaxDT: config.PERSONAL_CUSTOM_MAX_DT });
+});
+
+app.post('/api/me/goal', auth.requireUser, (req, res) => {
+  const result = goals.choose(req.user.id, req.body || {});
+  if (result.error) return res.status(400).json({ ok: false, code: result.error });
+  res.json({ ok: true, goal: result.goal });
+});
+
+app.post('/api/me/goal/cancel', auth.requireUser, (req, res) => {
+  goals.cancel(req.user.id);
+  res.json({ ok: true });
 });
 
 // ---------- Collective progress ----------
@@ -124,6 +144,7 @@ app.post('/api/receipts', auth.requireUser, (req, res, next) => {
     if (problem) return res.status(422).json({ ok: false, code: problem, read });
 
     const before = currentProgress();
+    const personalBefore = goals.active(req.user.id);
     const existing = db
       .prepare('SELECT user_id, scanned_at FROM donations WHERE fingerprint = ?')
       .get(parsed.fingerprint);
@@ -147,7 +168,11 @@ app.post('/api/receipts', auth.requireUser, (req, res, next) => {
       throw e;
     }
 
-    res.json({ ok: true, read, before, after: currentProgress() });
+    const personal = goals.afterDonation(req.user.id);
+    res.json({
+      ok: true, read, before, after: currentProgress(),
+      personal: { before: personalBefore, after: personal.goal, reached: personal.reached },
+    });
   } catch (e) {
     next(e);
   }

@@ -39,8 +39,18 @@ test('sign up, scan, thank-you, then duplicate refused', { timeout: 120000 }, as
     assert.equal(res.status, 200);
     const cookie = res.headers.get('set-cookie').split(';')[0];
 
+    // Personal goal: a custom 3 DT goal, chosen before scanning.
+    res = await fetch(`${base}/api/me/goal`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify({ goalId: 'custom', customDT: 3 }),
+    });
+    assert.equal((await res.json()).goal.targetMillimes, 3000);
+
     res = await fetch(`${base}/api/receipts`, { method: 'POST', body: form(), headers: { cookie } });
     const first = await res.json();
+    assert.equal(first.personal.before.progressMillimes, 0);
+    assert.equal(first.personal.after.progressMillimes, 3000);
+    assert.equal(first.personal.reached, true);
     assert.equal(first.ok, true, JSON.stringify(first));
     assert.equal(first.read.millimes, 3000);
     assert.equal(first.read.date, '2026-12-02');
@@ -56,6 +66,8 @@ test('sign up, scan, thank-you, then duplicate refused', { timeout: 120000 }, as
     assert.equal(me.user.email, 'donor@example.com');
     assert.equal(me.user.totalMillimes, 3000);
     assert.equal(me.user.receipts, 1);
+    assert.equal(me.user.goal, null); // reached goals are no longer active
+    assert.equal(me.user.achievedGoals.length, 1);
 
     // Login with the same credentials works, wrong password does not.
     res = await fetch(`${base}/api/auth/login`, {

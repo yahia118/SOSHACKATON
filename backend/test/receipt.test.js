@@ -82,11 +82,15 @@ test('refuses a photo that is not a receipt', () => {
   assert.equal(checkReceipt(parseReceipt('hello world'), OPTS), 'NOT_RECEIPT');
 });
 
-test('goals fill one after the other: pens, then books, then bus', () => {
+test('shared goals fill one after the other: 100 000 pens, then 100 000 books, then 10 buses', () => {
   const p = computeProgress(17);
   assert.deepEqual(p.goals.map((g) => g.units), [17, 0, 0]);
-  const q = computeProgress(35);
+  assert.deepEqual(p.goals.map((g) => g.count), [100000, 100000, 10]);
+  const q = computeProgress(100015);
   assert.equal(q.goals[0].done, true);
   assert.equal(q.goals[1].units, 3); // 15 DT left -> 3 books at 5 DT
-  assert.equal(q.goals[2].percent, 0);
+  const r = computeProgress(100000 + 500000 + 300000);
+  assert.equal(r.goals[1].done, true);
+  assert.equal(r.goals[2].units, 2); // 300 000 DT -> 2 buses at 150 000 DT
+  assert.equal(r.goals[2].percent, 20);
 });

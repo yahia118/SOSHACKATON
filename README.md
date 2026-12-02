@@ -53,7 +53,11 @@ Everything that is not a real SOS figure is in [`backend/src/config.js`](backend
 * Prices: pens 1 DT (from the brief: 20 pens = 20 DT); book **5 DT** is a demo guess; bus **150,000 DT** is an estimate
   for a new 9-seat minibus like the Renault Trafic in the SOS photo (a used 2022 Trafic is listed at about 55,000 DT in
   Tunisia; new from €42,900 in France). Small bus percentages are shown with decimals (e.g. `0.002%`) so every dinar still shows.
-* Goals fill one after the other: pens, then books, then bus.
+* Shared goals ("أهدافنا معاً", the sum of everyone's donations) fill one after the other:
+  **100,000 pens** (100,000 DT), then **100,000 books** (500,000 DT), then **10 buses** (1,500,000 DT).
+* Personal goals ("هدفي الشخصي"): a logged-in donor picks 10 pens (10 DT), 5 books (25 DT), one month of school
+  transport for a child (60 DT = 300,000 DT ÷ 500 children ÷ 10 months, from the real sosve.tn project) or a custom
+  amount; only receipts scanned **after** choosing count. Reached goals are kept in "أهدافي المحقّقة".
 
 Real facts shown, all from [sosve.tn](https://www.sosve.tn): the slogan «دينارك ... يساهم في قرايتهم», "more than 60,000 children
 at risk of dropping out of school each year", the partner supermarkets, and the "Transport vers la Réussite de 500 enfants et
@@ -76,6 +80,9 @@ The frontend only talks to the backend through these HTTP endpoints (JSON, sessi
 | POST | `/api/auth/logout` | logs out |
 | GET | `/api/me` | the logged-in donor (email, total, receipts, history) or `null` |
 | GET | `/api/progress` | the shared goals (pens, books, bus) |
+| GET | `/api/goals/options` | personal goal choices |
+| POST | `/api/me/goal` | `{goalId}` or `{goalId:"custom", customDT}` → choose a personal goal |
+| POST | `/api/me/goal/cancel` | drop the current personal goal |
 | POST | `/api/chat` | `{message, history}` → chatbot «عم خميس» answer from sosve.tn, with sources |
 | POST | `/api/receipts` | multipart `photo` (logged in only) → `{ok, read, before, after}` or `{ok:false, code}` |
 
