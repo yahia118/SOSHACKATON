@@ -11,6 +11,7 @@ big goal photos, drag-and-drop receipt upload on the scan page). Screenshots: `d
 index.html     all pages (home, log in, sign up, scan, checking, thank-you, refused, impact, 1 dinar operation, account)
 styles.css     the design (SOS cyan / blue / navy, Heart Rose accents, Cairo + Quicksand, pill buttons)
 app.js         page switching (#/scan, #/thanks…), calls to the backend API, animations
+kid.js         talking child on the thank-you page (picks a school supply from the amount; demo prices)
 config.js      address of the backend API
 img/           logo, goal photos (pens, books, bus), partners
 ```

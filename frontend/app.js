@@ -405,6 +405,7 @@ function renderThanks() {
   const goals = $('#ty-goals');
   goals.innerHTML = goalCards(r.after, r.before);
   animateBars(goals);
+  if (window.renderKidThanks) window.renderKidThanks($('#ty-kid'), millimes);
   confetti();
 }
 
