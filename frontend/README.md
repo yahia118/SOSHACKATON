@@ -1,11 +1,7 @@
 # SOS Merci – frontend
 
 The website donors see (hackathon prototype, not the official SOS site). Plain HTML, CSS and JavaScript:
-no framework and no build step. Arabic, right-to-left, SOS charter colours and fonts.
-
-**Responsive:** phone layout (bottom tab bar) below 960 px; PC layout from 960 px (menu in the top bar, two-column pages,
-big goal photos, drag-and-drop receipt upload on the scan page). Screenshots: `docs/screenshots/` (phone) and
-`docs/screenshots/desktop/` (PC).
+no framework and no build step. Arabic, right-to-left, phone-first, SOS charter colours and fonts.
 
 ```
 index.html     all pages (home, log in, sign up, scan, checking, thank-you, refused, impact, 1 dinar operation, account)

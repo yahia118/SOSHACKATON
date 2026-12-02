@@ -112,11 +112,6 @@ function renderChrome(view) {
     ? `<a class="avatar" href="#/account" aria-label="حسابي">${esc(me.email[0])}<span class="dot"></span></a>`
     : view === 'login' || view === 'signup' ? '' : `<a class="login-pill" href="#/login">${icon('i-user', 16)}تسجيل الدخول</a>`;
 
-  // PC: menu in the top bar (the bottom tab bar is hidden on large screens).
-  const n = (href, v, label, extra = '') => `<a class="${view === v ? 'on' : ''} ${extra}" href="${href}">${label}</a>`;
-  $('#topnav').innerHTML = n('#/', 'home', 'الرئيسية') + n('#/impact', 'impact', 'أثرنا') + n('#/dinar', 'dinar', 'عملية الدينار') +
-    (me ? n('#/account', 'account', 'حسابي') + n('#/scan', 'scan', `${icon('i-cam', 18)}امسح وصلك`, 'cta') : '');
-
   const noTabs = ['login', 'signup', 'scan', 'checking', 'thanks', 'rejected'];
   const tabs = $('#tabs');
   tabs.hidden = noTabs.includes(view);
@@ -244,20 +239,14 @@ $('#btn-logout').addEventListener('click', async () => {
 });
 
 // ---------- Scan ----------
-// On a PC there is usually no camera: say "choose / drop a photo" instead of "take a photo".
-const isDesktop = () => window.matchMedia('(min-width: 960px)').matches;
-
 function resetScan() {
-  $('#cam-empty-text').textContent = isDesktop() ? 'اسحب صورة الوصل وأفلتها هنا، أو اضغط لاختيارها' : 'اضغط هنا لتصوير الوصل';
-  $('#cam-zone').htmlFor = isDesktop() ? 'in-gallery' : 'in-camera';
-  $('#btn-gallery').hidden = isDesktop();
   state.pendingFile = null;
   $('#cam-preview').hidden = true;
   $('#cam-preview').removeAttribute('src');
   $('#cam-empty').hidden = false;
   $('#cam-line').hidden = true;
   $('#cam-tip').textContent = 'ضع الوصل كاملاً داخل الإطار، مسطّحاً وفي ضوء جيد';
-  $('#btn-scan-main span').textContent = isDesktop() ? 'اختيار صورة الوصل' : 'التقاط صورة';
+  $('#btn-scan-main span').textContent = 'التقاط صورة';
   $('#in-camera').value = '';
   $('#in-gallery').value = '';
 }
@@ -275,16 +264,8 @@ function onPicked(file) {
 }
 $('#in-camera').addEventListener('change', (e) => onPicked(e.target.files[0]));
 $('#in-gallery').addEventListener('change', (e) => onPicked(e.target.files[0]));
-const zone = $('#cam-zone');
-['dragenter', 'dragover'].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('drag'); }));
-['dragleave', 'drop'].forEach((ev) => zone.addEventListener(ev, () => zone.classList.remove('drag')));
-zone.addEventListener('drop', (e) => {
-  e.preventDefault();
-  const file = [...(e.dataTransfer?.files || [])].find((f) => f.type.startsWith('image/'));
-  if (file) onPicked(file);
-});
 $('#btn-scan-main').addEventListener('click', () => {
-  if (!state.pendingFile) return $(isDesktop() ? '#in-gallery' : '#in-camera').click();
+  if (!state.pendingFile) return $('#in-camera').click();
   location.hash = '#/checking';
 });
 
@@ -395,6 +376,7 @@ function renderThanks() {
   const goals = $('#ty-goals');
   goals.innerHTML = goalCards(r.after, r.before);
   animateBars(goals);
+  if (window.renderKidThanks) window.renderKidThanks($('#ty-kid'), millimes);
   confetti();
 }
 
