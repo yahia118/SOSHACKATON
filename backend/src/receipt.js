@@ -69,7 +69,17 @@ function parseReceipt(text) {
     }
   }
 
-  // 3. Receipt total (helps make the fingerprint unique).
+  // 3. Store number, when the receipt prints one ("Magasin 00136" on MG receipts).
+  let store = null;
+  for (const line of lines) {
+    const m = line.match(/\b(?:MAGASIN|MAG\.?|STORE|SITE)\s*(?:N[O°º]?\.?\s*)?:?\s*(\d{2,6})\b/i);
+    if (m) {
+      store = String(Number(m[1])); // "00136" and "136" are the same store
+      break;
+    }
+  }
+
+  // 4. Receipt total (shown for information; too often misread to identify a receipt).
   let totalMillimes = null;
   for (const line of lines) {
     if (!TOTAL_LINE.test(line)) continue;
@@ -89,17 +99,33 @@ function parseReceipt(text) {
     date,
     time,
     totalMillimes,
-    fingerprint: fingerprintOf({ date, time, totalMillimes }),
+    store,
+    ...fingerprintOf({ date, time, store }),
   };
 }
 
-// The fingerprint uses only the parts OCR reads reliably: date, time to the second,
-// and the receipt total. Ticket and till numbers are often misread, so they are left out.
-// It is hashed: we never store the receipt details themselves (rule Q6).
-function fingerprintOf({ date, time, totalMillimes }) {
-  if (!date || !time) return null;
-  const raw = `${date}|${time}|${totalMillimes ?? ''}`;
-  return crypto.createHash('sha256').update(raw).digest('hex');
+// How we recognise a receipt that was already scanned, by anyone:
+//  - timeKey: date + time to the second. Different photos of the same receipt (other phone,
+//    angle, light) read these the same way, while the total or ticket number often change.
+//  - storeKey: the store number when one is printed. Two receipts printed in the same second
+//    in two different stores are different receipts, so a duplicate needs the same timeKey and
+//    no conflicting storeKey (an unread store number never blocks the match).
+//  - fingerprint: timeKey + store together (unique in the database).
+// All three are SHA-256 hashes: the receipt details themselves are never stored (rule Q6).
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+function fingerprintOf({ date, time, store }) {
+  if (!date || !time) return { fingerprint: null, timeKey: null, storeKey: null };
+  return {
+    fingerprint: sha(`fp|${date}|${time}|${store ?? ''}`),
+    timeKey: sha(`time|${date}|${time}`),
+    storeKey: store ? sha(`store|${store}`) : null,
+  };
+}
+
+// True when a stored receipt and a new one are the same purchase.
+function sameReceipt(stored, parsed) {
+  if (!stored.time_key || stored.time_key !== parsed.timeKey) return false;
+  return !stored.store_key || !parsed.storeKey || stored.store_key === parsed.storeKey;
 }
 
 // Today's date (YYYY-MM-DD) in Tunisia.
@@ -124,4 +150,4 @@ function checkReceipt(parsed, { maxAgeDays, timeZone, now = new Date() }) {
   return null;
 }
 
-module.exports = { parseReceipt, checkReceipt, fingerprintOf, todayIn };
+module.exports = { parseReceipt, checkReceipt, fingerprintOf, sameReceipt, todayIn };

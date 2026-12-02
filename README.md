@@ -38,8 +38,11 @@ with SOS Villages d'Enfants as his specialty (facts about SOS Tunisia from sosve
   read from the **right-hand column** (line total), which prints more cleanly than the unit price. If it can't be read,
   the line counts as 1 DT × quantity (the minimum donation).
 * **Date**: `DD/MM/YYYY` + `HH:MM:SS`, compared with today's date in Tunisia.
-* **Already used?** A SHA-256 fingerprint of *date + time to the second + receipt total*. Ticket and till numbers are left out
-  on purpose: OCR often misreads them (on the sample receipt `32817` is read as `428117`), which would let the same receipt pass twice.
+* **Already used?** Checked against **every account**, not only the donor's own. Two photos of the same receipt
+  (other phone, angle, light) don't always read the total or the ticket number the same way, but they read the
+  **date and time to the second** the same way. So a receipt counts as already used when a stored receipt has the
+  same date + time, unless both show a store number (e.g. «Magasin 00136») and the numbers differ, which means two
+  different stores printed a receipt in the same second. Only SHA-256 hashes of these values are stored.
 
 ## What is stored (rule Q6)
 

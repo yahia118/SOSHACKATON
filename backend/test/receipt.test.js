@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseReceipt, checkReceipt } = require('../src/receipt');
+const { parseReceipt, checkReceipt, sameReceipt } = require('../src/receipt');
 const { computeProgress } = require('../src/progress');
 
 // Real OCR output (Tesseract) of test/sample-receipt-mg.jpg, a demo receipt with 3 donations.
@@ -40,6 +40,25 @@ test('reads 3 DT of donations, the date and the total on the MG receipt', () => 
 test('the same receipt read twice gives the same fingerprint', () => {
   const noisy = MG_OCR.replace('Ticket No 428117', 'Ticket No 32817').replace('0(2', '002');
   assert.equal(parseReceipt(MG_OCR).fingerprint, parseReceipt(noisy).fingerprint);
+});
+
+test('another photo of the same receipt is recognised even if the total or store is read differently', () => {
+  const first = parseReceipt(MG_OCR);
+  assert.equal(first.store, '136');
+  // second photo: total not read, store number not read, ticket misread
+  const second = parseReceipt(MG_OCR.replace('= = TOTAL 10) 26,830', '= = TOTAL 10) 26.B30').replace('Magasin 00136', 'Maqasin 0O136').replace('428117', '32817'));
+  assert.equal(second.store, null);
+  const stored = { time_key: first.timeKey, store_key: first.storeKey };
+  assert.equal(sameReceipt(stored, second), true);
+  assert.equal(sameReceipt({ time_key: second.timeKey, store_key: second.storeKey }, first), true);
+});
+
+test('two receipts printed in the same second in two different stores are both accepted', () => {
+  const a = parseReceipt(MG_OCR);
+  const b = parseReceipt(MG_OCR.replace('Magasin 00136', 'Magasin 00245'));
+  assert.equal(a.timeKey, b.timeKey);
+  assert.notEqual(a.fingerprint, b.fingerprint);
+  assert.equal(sameReceipt({ time_key: a.timeKey, store_key: a.storeKey }, b), false);
 });
 
 test('another purchase (other time) gives another fingerprint', () => {

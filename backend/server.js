@@ -9,7 +9,7 @@ const multer = require('multer');
 const config = require('./src/config');
 const db = require('./src/db');
 const auth = require('./src/auth');
-const { parseReceipt, checkReceipt } = require('./src/receipt');
+const { parseReceipt, checkReceipt, sameReceipt } = require('./src/receipt');
 const { readReceiptText, warmUp } = require('./src/ocr');
 const { currentProgress } = require('./src/progress');
 const chatbot = require('./src/chatbot');
@@ -144,7 +144,11 @@ app.post('/api/receipts', auth.requireUser, (req, res, next) => {
 
     const before = await currentProgress();
     const personalBefore = await goals.active(req.user.id);
-    const existing = await db.get('SELECT user_id, scanned_at FROM donations WHERE fingerprint = ?', parsed.fingerprint);
+    // Already scanned, by this donor or by anyone else?
+    const candidates = await db.all(
+      'SELECT user_id, scanned_at, time_key, store_key FROM donations WHERE time_key = ? OR fingerprint = ?',
+      parsed.timeKey, parsed.fingerprint);
+    const existing = candidates.find((row) => sameReceipt(row, parsed) || !row.time_key);
     if (existing) {
       return res.status(409).json({
         ok: false,
@@ -156,8 +160,8 @@ app.post('/api/receipts', auth.requireUser, (req, res, next) => {
     }
 
     try {
-      await db.run('INSERT INTO donations (user_id, millimes, fingerprint) VALUES (?, ?, ?)',
-        req.user.id, parsed.donationMillimes, parsed.fingerprint);
+      await db.run('INSERT INTO donations (user_id, millimes, fingerprint, time_key, store_key) VALUES (?, ?, ?, ?, ?)',
+        req.user.id, parsed.donationMillimes, parsed.fingerprint, parsed.timeKey, parsed.storeKey);
     } catch (e) {
       if (/UNIQUE/i.test(String(e.message))) {
         return res.status(409).json({ ok: false, code: 'ALREADY_USED', byYou: false, read });

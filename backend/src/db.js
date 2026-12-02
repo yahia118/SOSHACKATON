@@ -56,12 +56,24 @@ const SCHEMA = `
     user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     millimes    INTEGER NOT NULL,
     fingerprint TEXT NOT NULL UNIQUE,
+    time_key    TEXT,               -- hash of date + time: finds the same receipt scanned by anyone
+    store_key   TEXT,               -- hash of the store number, when printed
     scanned_at  TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `;
 
-// Creates the tables once; every query waits for it.
-const ready = client.executeMultiple(SCHEMA);
+// Creates the tables once (and adds the newer columns to older databases); every query waits for it.
+const ready = (async () => {
+  await client.executeMultiple(SCHEMA);
+  for (const col of ['time_key TEXT', 'store_key TEXT']) {
+    try {
+      await client.execute(`ALTER TABLE donations ADD COLUMN ${col}`);
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e.message))) throw e;
+    }
+  }
+  await client.execute('CREATE INDEX IF NOT EXISTS donations_time_key ON donations (time_key)');
+})();
 
 async function query(sql, args = []) {
   await ready;

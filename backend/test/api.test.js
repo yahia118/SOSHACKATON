@@ -62,6 +62,22 @@ test('sign up, scan, thank-you, then duplicate refused', { timeout: 120000 }, as
     assert.equal(second.code, 'ALREADY_USED');
     assert.equal(second.byYou, true);
 
+    // Another donor scans the same receipt with a different photo (darker, smaller): refused too.
+    res = await fetch(`${base}/api/auth/signup`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'other@example.com', password: 'motdepasse123' }),
+    });
+    const cookie2 = res.headers.get('set-cookie').split(';')[0];
+    const sharp = require('sharp');
+    const otherPhoto = await sharp(photo).modulate({ brightness: 0.7 }).jpeg({ quality: 70 }).toBuffer();
+    const fd2 = new FormData();
+    fd2.append('photo', new Blob([otherPhoto], { type: 'image/jpeg' }), 'r2.jpg');
+    res = await fetch(`${base}/api/receipts`, { method: 'POST', body: fd2, headers: { cookie: cookie2 } });
+    const third = await res.json();
+    assert.equal(res.status, 409, JSON.stringify(third));
+    assert.equal(third.code, 'ALREADY_USED');
+    assert.equal(third.byYou, false);
+
     const me = await (await fetch(`${base}/api/me`, { headers: { cookie } })).json();
     assert.equal(me.user.email, 'donor@example.com');
     assert.equal(me.user.totalMillimes, 3000);
