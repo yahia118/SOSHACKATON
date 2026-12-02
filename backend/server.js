@@ -11,7 +11,7 @@ const db = require('./src/db');
 const auth = require('./src/auth');
 const { parseReceipt, checkReceipt, sameReceipt } = require('./src/receipt');
 const { readReceiptText, warmUp } = require('./src/ocr');
-const { currentProgress } = require('./src/progress');
+const { currentProgress, computeProgress } = require('./src/progress');
 const chatbot = require('./src/chatbot');
 const goals = require('./src/goals');
 
@@ -126,7 +126,16 @@ app.get('/api/health', async (_req, res) => {
 // ---------- Collective progress ----------
 
 app.get('/api/progress', async (_req, res) => {
-  res.json({ ok: true, progress: await currentProgress() });
+  // Also used as Render's health check: if the database is down, still answer (demo baseline only)
+  // so a database problem never blocks a deploy; /api/health shows the problem.
+  let progress;
+  try {
+    progress = await currentProgress();
+  } catch (e) {
+    console.error('progress: database unavailable -', e.message);
+    progress = { ...computeProgress(config.DEMO_BASELINE_DT), demoBaselineDT: config.DEMO_BASELINE_DT, databaseUnavailable: true };
+  }
+  res.json({ ok: true, progress });
 });
 
 // ---------- Receipt scan (logged-in donors only) ----------
