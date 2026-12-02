@@ -1,9 +1,9 @@
 # Render Blueprint: creates the backend (API + receipt OCR) in one click.
 # Render dashboard → New + → Blueprint → pick this repo → Apply.
-# The website on Netlify forwards /api to https://9arrihomm.onrender.com (see frontend/_redirects).
+# The website on Netlify forwards /api to https://ninearrihomm.onrender.com (see frontend/_redirects).
 services:
   - type: web
-    name: 9arrihomm            # gives the address https://9arrihomm.onrender.com if the name is free
+    name: ninearrihomm         # https://ninearrihomm.onrender.com
     runtime: node
     plan: free
     rootDir: backend
