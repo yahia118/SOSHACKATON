@@ -12,9 +12,11 @@ const auth = require('./src/auth');
 const { parseReceipt, checkReceipt } = require('./src/receipt');
 const { readReceiptText, warmUp } = require('./src/ocr');
 const { currentProgress } = require('./src/progress');
+const chatbot = require('./src/chatbot');
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', true); // behind Netlify / Render: req.ip = the visitor's address
 
 // CORS: only needed when the frontend is hosted on another address than this API.
 // Set FRONTEND_ORIGIN, e.g. "https://sos-merci.netlify.app" (several: comma-separated).
@@ -146,6 +148,31 @@ app.post('/api/receipts', auth.requireUser, (req, res, next) => {
     }
 
     res.json({ ok: true, read, before, after: currentProgress() });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// ---------- Chatbot "3am Khmayes" (answers from sosve.tn) ----------
+
+// Small per-visitor limit so the Claude API key can't be drained: 15 questions / 5 minutes.
+const chatHits = new Map();
+function chatAllowed(ip) {
+  const now = Date.now();
+  const recent = (chatHits.get(ip) || []).filter((t) => now - t < 5 * 60_000);
+  if (recent.length >= 15) return false;
+  recent.push(now);
+  chatHits.set(ip, recent);
+  if (chatHits.size > 5000) chatHits.clear();
+  return true;
+}
+
+app.post('/api/chat', async (req, res, next) => {
+  try {
+    if (!chatAllowed(req.ip)) return res.status(429).json({ ok: false, code: 'TOO_MANY_QUESTIONS' });
+    const { message, history } = req.body || {};
+    const reply = await chatbot.ask(message, history);
+    res.json({ ok: true, ...reply });
   } catch (e) {
     next(e);
   }

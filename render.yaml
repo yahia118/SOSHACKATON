@@ -18,3 +18,5 @@ services:
         value: production
       - key: SERVE_FRONTEND
         value: "false"          # Netlify serves the website; this service is the API only
+      - key: ANTHROPIC_API_KEY  # optional: lets the chatbot "3am Khmayes" write answers with Claude
+        sync: false             # Render asks for the value; it is never stored in the repo

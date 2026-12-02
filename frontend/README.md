@@ -12,6 +12,7 @@ index.html     all pages (home, log in, sign up, scan, checking, thank-you, refu
 styles.css     the design (SOS cyan / blue / navy, Heart Rose accents, Cairo + Quicksand, pill buttons)
 app.js         page switching (#/scan, #/thanks…), calls to the backend API, animations
 kid.js         talking child on the thank-you page (picks a school supply from the amount; demo prices)
+chat.js        chatbot «عم خميس» (button bottom-left): answers from sosve.tn via the backend /api/chat, with source links
 config.js      address of the backend API
 img/           logo, goal photos (pens, books, bus), partners
 ```

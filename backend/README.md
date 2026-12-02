@@ -26,6 +26,22 @@ By default it also serves the website from `../frontend`, so opening http://loca
 | `FRONTEND_DIR` | `../frontend` | where the website files are |
 | `FRONTEND_ORIGIN` | | address of a frontend hosted elsewhere, e.g. `https://sos-merci.netlify.app` (comma-separated for several). Turns on CORS and cross-site cookies (`SameSite=None; Secure`, so HTTPS is required). |
 | `MAX_RECEIPT_AGE_DAYS` | `30` | receipts older than this are refused |
+| `ANTHROPIC_API_KEY` | | Claude API key for the chatbot «عم خميس». Without it the chatbot still works: it shows the best sosve.tn passage word for word. |
+| `CHAT_MODEL` | `claude-opus-5-5` | Claude model used by the chatbot |
+
+## Chatbot «عم خميس» (3am Khmayes)
+
+`POST /api/chat` `{message, history}` → `{ok, answer, sources:[{n,url,title}], mode:"ai"|"search"}`. No login needed;
+limited to 15 questions per visitor per 5 minutes.
+
+* Knowledge: `knowledge/sosve.json`, the text of 210 pages of the official site sosve.tn (menus and footers removed).
+  Refresh it with `npm run crawl`.
+* For each question, a BM25 search (`src/knowledge.js`, Arabic/French normalisation, Tunisian verb prefixes) picks
+  the best passages, plus a few key pages (who we are, 1 dinar operation, how to donate, contact, volunteering).
+* With `ANTHROPIC_API_KEY`: Claude (`claude-opus-5-5`, effort `low`, server-side refusal fallback enabled) answers
+  **only from those passages**, in the user's language (derja, Arabic, French, English), as a warm Tunisian uncle,
+  citing passages as `[1]`, `[2]`. The website turns those into links to the sosve.tn pages.
+* Without a key, or if the API fails: the best passage is shown word for word with its link.
 
 Goals, prices and demo numbers are in [`src/config.js`](src/config.js): pens 1 DT (20 pens = 20 DT), book 5 DT (demo),
 bus 150,000 DT (estimate), demo starting amount 14 DT.
@@ -40,6 +56,9 @@ src/progress.js    shared pool of donations → goals, filled in order: pens, bo
 src/auth.js        email + password accounts (scrypt), sessions (httpOnly cookie)
 src/db.js          SQLite tables: users, sessions, donations (amount + hashed fingerprint only)
 src/config.js      all demo numbers and prices
+src/chatbot.js     chatbot «عم خميس»: picks sosve.tn passages, asks Claude, links the cited pages
+src/knowledge.js   search over the sosve.tn text
+knowledge/         sosve.json (text of the official site) - scripts/crawl-sosve.js rebuilds it
 test/              tests + sample-receipt-mg.jpg (a real MG receipt with 3 × DON VOLONTAIRE = 3 DT)
 ```
 

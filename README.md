@@ -76,6 +76,7 @@ The frontend only talks to the backend through these HTTP endpoints (JSON, sessi
 | POST | `/api/auth/logout` | logs out |
 | GET | `/api/me` | the logged-in donor (email, total, receipts, history) or `null` |
 | GET | `/api/progress` | the shared goals (pens, books, bus) |
+| POST | `/api/chat` | `{message, history}` → chatbot «عم خميس» answer from sosve.tn, with sources |
 | POST | `/api/receipts` | multipart `photo` (logged in only) → `{ok, read, before, after}` or `{ok:false, code}` |
 
 Refusal codes: `ALREADY_USED`, `DATE_TOO_OLD`, `DATE_FUTURE`, `NO_DONATION`, `UNREADABLE`, `NOT_RECEIPT`, `TOO_BIG`, `LOGIN_REQUIRED`.
