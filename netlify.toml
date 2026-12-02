@@ -1,14 +1,6 @@
-# Netlify hosts the website (frontend/). The backend runs elsewhere (e.g. Render).
-# Netlify forwards /api/* to the backend, so for the browser everything is ONE site:
-# no CORS, and the login cookie works in every browser (Safari included).
+# Netlify hosts the website (frontend/). The backend runs on Render.
+# The /api forwarding rule is in frontend/_redirects (edit the backend address there).
 
 [build]
   base = "frontend"   # the folder with index.html
   publish = "."       # publish that folder as is (no build step)
-
-# >>> Replace the address below with YOUR backend address from Render <<<
-[[redirects]]
-  from = "/api/*"
-  to = "https://YOUR-BACKEND.onrender.com/api/:splat"
-  status = 200
-  force = true

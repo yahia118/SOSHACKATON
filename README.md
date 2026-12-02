@@ -96,7 +96,10 @@ npm test           # unit tests + an end-to-end test that runs OCR on test/sampl
 **Simplest: one service.** On [Render](https://render.com): New → Web Service → this repo, root directory `backend`,
 build command `npm install`, start command `npm start`, environment `NODE_ENV=production`. The backend also serves `../frontend`.
 
-**Or two services** (frontend on Netlify / GitHub Pages, backend on Render): see `frontend/README.md` and `backend/README.md`.
+**Or two services** (frontend on Netlify, backend on Render): deploy `backend/` on Render (root directory `backend`,
+env `NODE_ENV=production`, `NODE_VERSION=22`), then put the Render address in **`frontend/_redirects`**
+(`/api/*  https://<your-backend>.onrender.com/api/:splat  200!`). Netlify then forwards `/api` to Render, so the
+browser sees one site (no CORS, login works in Safari).
 
 Note: on free hosts the disk is wiped on each deploy, so accounts and scans reset; that is fine for a demo.
 The first scan after start-up takes a few seconds longer while the OCR models load.

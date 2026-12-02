@@ -13,10 +13,19 @@ const state = { me: null, progress: null, pendingFile: null, result: null, retur
 const API_BASE = String(window.SOS_API_BASE || '').replace(/\/$/, '');
 
 async function api(path, opts = {}) {
-  const res = await fetch(API_BASE + path, { credentials: 'include', ...opts });
-  let body = null;
-  try { body = await res.json(); } catch { body = { ok: false, code: 'SERVER_ERROR' }; }
-  return body;
+  let res;
+  try {
+    res = await fetch(API_BASE + path, { credentials: 'include', ...opts });
+  } catch {
+    return { ok: false, code: 'NO_BACKEND' }; // network error: server down or wrong address
+  }
+  try {
+    return await res.json();
+  } catch {
+    // Not JSON: the request did not reach our backend (e.g. Netlify answered with a 404 page,
+    // or the backend address in _redirects / config.js is wrong, or the backend is waking up).
+    return { ok: false, code: 'NO_BACKEND' };
+  }
 }
 const postJSON = (path, data) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
 
@@ -190,6 +199,7 @@ const AUTH_ERRORS = {
   BAD_LOGIN: 'البريد الإلكتروني أو كلمة السر غير صحيحة.',
   MISMATCH: 'كلمتا السر غير متطابقتين.',
   SERVER_ERROR: 'حدث خطأ. حاول مرة أخرى.',
+  NO_BACKEND: 'لا يمكن الاتصال بالخادم الآن. إذا كان الموقع مستضافاً على Netlify، تحقق من عنوان الخادم في frontend/_redirects، أو انتظر دقيقة حتى يستيقظ الخادم ثم أعد المحاولة.',
 };
 
 function showFormError(form, code) {
@@ -311,7 +321,7 @@ const STEPS = [
   { key: 'date', title: 'التحقق من التاريخ' },
   { key: 'unique', title: 'التأكد أن الوصل لم يُستعمل من قبل' },
 ];
-const FAIL_STEP = { NOT_RECEIPT: 0, TOO_BIG: 0, NO_PHOTO: 0, SERVER_ERROR: 0, NO_DONATION: 1, UNREADABLE: 2, DATE_FUTURE: 2, DATE_TOO_OLD: 2, ALREADY_USED: 3 };
+const FAIL_STEP = { NO_BACKEND: 0, NOT_RECEIPT: 0, TOO_BIG: 0, NO_PHOTO: 0, SERVER_ERROR: 0, NO_DONATION: 1, UNREADABLE: 2, DATE_FUTURE: 2, DATE_TOO_OLD: 2, ALREADY_USED: 3 };
 
 function drawSteps(states, notes = {}) {
   $('#chk-steps').innerHTML = STEPS.map((s, i) => {
@@ -422,6 +432,7 @@ function renderRejected() {
     NOT_RECEIPT: ['i-receipt', 'هذا ليس وصل شراء', 'لم نجد في الصورة وصلاً من مساحة تجارية. جرّب صورة أوضح للوصل كاملاً.', null],
     TOO_BIG: ['i-cam', 'الصورة كبيرة جداً', 'اختر صورة أصغر من 8 ميغابايت.', null],
   };
+  M.NO_BACKEND = ['i-info', 'لا يمكن الاتصال بالخادم', 'الخادم غير متاح الآن (ربما في وضع السكون). انتظر دقيقة ثم أعد المحاولة.', null];
   const [ic, title, text, thanks] = M[r.code] || ['i-info', 'حدث خطأ', 'لم نتمكن من التحقق من الوصل الآن. حاول مرة أخرى بعد قليل.', null];
   $('#rj-icon').innerHTML = icon(ic, 46);
   $('#rj-title').textContent = title;
