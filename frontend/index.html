@@ -75,7 +75,7 @@
           <!-- logged in -->
           <div data-when="user">
             <div class="card" style="background:var(--rose-soft);border-color:#f0b4bf">
-              <div class="row"><div style="min-width:0"><p style="color:var(--rose);font-weight:700;font-size:13px">مرحباً بعودتك ♥</p><h2 class="ltr ellipsis" style="font-size:18px;text-align:right" data-bind="email"></h2></div>
+              <div class="row"><div style="min-width:0"><p style="color:var(--rose);font-weight:700;font-size:13px">مرحباً بعودتك ♥</p><h2 class="ltr ellipsis" style="font-size:18px;text-align:start" data-bind="email"></h2></div>
               <div style="width:52px;height:52px;border-radius:50%;background:var(--rose);color:#fff;display:grid;place-items:center;flex:none"><svg width="26" height="26"><use href="#i-heart"/></svg></div></div>
               <div class="stats mt12">
                 <div class="stat"><strong><span data-bind="totalDT">0</span> <small style="font-size:14px">د.ت</small></strong><span>مجموع تبرعاتك</span></div>
@@ -161,7 +161,7 @@
     <!-- SCAN -->
     <section class="view" data-view="scan">
       <div class="scan-grid">
-        <div class="s-head row"><h2 class="u">امسح وصلك</h2><a href="#/" style="color:var(--blue);font-weight:700;font-size:14px;display:flex;align-items:center;gap:2px"><svg width="18" height="18"><use href="#i-back"/></svg>رجوع</a></div>
+        <div class="s-head row"><h2 class="u">امسح وصلك</h2><a href="#/" style="color:var(--blue);font-weight:700;font-size:14px;display:flex;align-items:center;gap:2px"><svg width="18" height="18" class="flip-ltr"><use href="#i-back"/></svg>رجوع</a></div>
         <div class="proverb"><div class="coins"></div>
           <div class="q"><span>«</span> فليس مع فليس يولي قديس <span>»</span></div>
           <small>كل دينار مع دنانير الآخرين يصبح أقلاماً وكتباً وحافلة</small>
@@ -309,6 +309,7 @@
 </div>
 
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="kid.js"></script>
 <script src="app.js"></script>
 <script src="chat.js"></script>

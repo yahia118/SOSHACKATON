@@ -20,13 +20,15 @@ By default it also serves the website from `../frontend`, so opening http://loca
 | Variable | Default | What |
 |---|---|---|
 | `PORT` | `3000` | port to listen on |
-| `DB_FILE` | `backend/data/sos.db` | SQLite database file |
+| `TURSO_DATABASE_URL` | | **Use this in production.** Address of a [Turso](https://turso.tech) database (`libsql://…turso.io`). Free hosts like Render wipe their disk on every restart, which erased accounts ("user not found" after a while). |
+| `TURSO_AUTH_TOKEN` | | Turso token for that database |
+| `DB_FILE` | `backend/data/sos.db` | local SQLite file, used when `TURSO_DATABASE_URL` is not set (development, tests) |
 | `NODE_ENV` | | `production` → secure cookies (use behind HTTPS) |
 | `SERVE_FRONTEND` | `true` | `false` → API only |
 | `FRONTEND_DIR` | `../frontend` | where the website files are |
 | `FRONTEND_ORIGIN` | | address of a frontend hosted elsewhere, e.g. `https://sos-merci.netlify.app` (comma-separated for several). Turns on CORS and cross-site cookies (`SameSite=None; Secure`, so HTTPS is required). |
 | `MAX_RECEIPT_AGE_DAYS` | `30` | receipts older than this are refused |
-| `ANTHROPIC_API_KEY` | | Claude API key for the chatbot «عم خميس». Without it the chatbot still works: it shows the best sosve.tn passage word for word. |
+| `ANTHROPIC_API_KEY` | | Claude API key for the chatbot «عم خميس». Without it the chatbot only quotes the best sosve.tn passage word for word. |
 | `CHAT_MODEL` | `claude-opus-5-5` | Claude model used by the chatbot |
 
 ## Chatbot «عم خميس» (3am Khmayes)
@@ -39,8 +41,9 @@ limited to 15 questions per visitor per 5 minutes.
 * For each question, a BM25 search (`src/knowledge.js`, Arabic/French normalisation, Tunisian verb prefixes) picks
   the best passages, plus a few key pages (who we are, 1 dinar operation, how to donate, contact, volunteering).
 * With `ANTHROPIC_API_KEY`: Claude (`claude-opus-5-5`, effort `low`, server-side refusal fallback enabled) answers
-  **only from those passages**, in the user's language (derja, Arabic, French, English), as a warm Tunisian uncle,
-  citing passages as `[1]`, `[2]`. The website turns those into links to the sosve.tn pages.
+  **any question**, as a warm Tunisian uncle whose specialty is the SOS movement. Facts about SOS Tunisia come from
+  those passages and are cited as `[1]`, `[2]` (the website turns them into links to sosve.tn); other questions are
+  answered from Claude's general knowledge. Replies in the user's language (derja, Arabic, French, English).
 * Without a key, or if the API fails: the best passage is shown word for word with its link.
 
 Goals, prices and demo numbers are in [`src/config.js`](src/config.js): pens 1 DT (20 pens = 20 DT), book 5 DT (demo),
@@ -54,7 +57,8 @@ src/receipt.js     reads amount / date / time / total from the OCR text, builds 
 src/ocr.js         photo clean-up (sharp) + Tesseract.js (French + English models, no API key)
 src/progress.js    shared pool of donations → goals, filled in order: pens, books, bus
 src/auth.js        email + password accounts (scrypt), sessions (httpOnly cookie)
-src/db.js          SQLite tables: users, sessions, donations (amount + hashed fingerprint only)
+src/db.js          database (Turso in production, local SQLite file otherwise): users, sessions, user_goals,
+                   donations (amount + hashed fingerprint only)
 src/config.js      all demo numbers and prices
 src/chatbot.js     chatbot «عم خميس»: picks sosve.tn passages, asks Claude, links the cited pages
 src/knowledge.js   search over the sosve.tn text

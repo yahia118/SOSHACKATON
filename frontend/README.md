@@ -1,7 +1,11 @@
 # SOS Merci – frontend
 
 The website donors see (hackathon prototype, not the official SOS site). Plain HTML, CSS and JavaScript:
-no framework and no build step. Arabic, right-to-left, SOS charter colours and fonts.
+no framework and no build step. **Arabic (right-to-left) and French (left-to-right)**, SOS charter colours and fonts.
+
+**Languages:** the «FR / ع» button in the header switches language (kept in the browser; `?lang=fr` or `?lang=ar` in
+the address also works). `i18n.js` holds the French translation of every Arabic text, keyed by the Arabic sentence;
+scripts call `t('…')` for the texts they build.
 
 **Responsive:** phone layout (bottom tab bar) below 960 px; PC layout from 960 px (menu in the top bar, two-column pages,
 big goal photos, drag-and-drop receipt upload on the scan page). Screenshots: `docs/screenshots/` (phone) and
@@ -14,6 +18,7 @@ app.js         page switching (#/scan, #/thanks…), calls to the backend API, a
 kid.js         talking child on the thank-you page (picks a school supply from the amount; demo prices)
 chat.js        chatbot «عم خميس» (button bottom-left): answers from sosve.tn via the backend /api/chat, with source links
 config.js      address of the backend API
+i18n.js        Arabic / French: dictionary, t(), language switch
 img/           logo, goal photos (pens, books, bus), partners
 ```
 

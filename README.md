@@ -12,7 +12,9 @@ In partner supermarkets, shoppers can add a voluntary donation of 1 DT or more a
 4. thanks the donor according to the amount, and
 5. shows the shared progress toward the goals: **20 pens (20 DT) → 10 books → a school bus**.
 
-The interface is in Arabic (right-to-left), phone-first, and follows the SOS charter (colours, Cairo/Quicksand fonts, pill buttons, warm tone).
+The interface is in **Arabic (right-to-left) and French**, works on phone and PC, and follows the SOS charter
+(colours, Cairo/Quicksand fonts, pill buttons, warm tone). A chatbot, «عم خميس» (3am Khmayes), answers any question,
+with SOS Villages d'Enfants as his specialty (facts about SOS Tunisia from sosve.tn, with links).
 
 ## Pages
 
@@ -104,12 +106,17 @@ npm test           # unit tests + an end-to-end test that runs OCR on test/sampl
 **Simplest: one service.** On [Render](https://render.com): New → Web Service → this repo, root directory `backend`,
 build command `npm install`, start command `npm start`, environment `NODE_ENV=production`. The backend also serves `../frontend`.
 
+**Keep accounts: use a Turso database.** Render's free disk is wiped whenever the service restarts (after 15 minutes
+without visits, and on every deploy), which erased the accounts. Create a free database on [turso.tech](https://turso.tech)
+and set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` on Render (see `backend/README.md`).
+
+**Chatbot:** set `ANTHROPIC_API_KEY` on Render so «عم خميس» can answer any question.
+
 **Or two services** (frontend on Netlify, backend on Render): deploy `backend/` on Render (root directory `backend`,
 env `NODE_ENV=production`, `NODE_VERSION=22`), then put the Render address in **`frontend/_redirects`**
 (`/api/*  https://<your-backend>.onrender.com/api/:splat  200!`). Netlify then forwards `/api` to Render, so the
 browser sees one site (no CORS, login works in Safari).
 
-Note: on free hosts the disk is wiped on each deploy, so accounts and scans reset; that is fine for a demo.
 The first scan after start-up takes a few seconds longer while the OCR models load.
 
 ## Credits and reused material

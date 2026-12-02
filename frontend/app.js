@@ -45,14 +45,17 @@ function arCount(n, one, two, few, many) {
   if (n >= 3 && n <= 10) return `${n} ${few}`;
   return `${n} ${many}`;
 }
-const pens = (n) => arCount(n, 'قلم واحد', 'قلمان', 'أقلام', 'قلماً');
-const books = (n) => arCount(n, 'كتاب واحد', 'كتابان', 'كتب', 'كتاباً');
-const dinars = (n) => arCount(n, 'دينار واحد', 'ديناران', 'دنانير', 'ديناراً');
+const FRENCH = window.I18N && window.I18N.lang === 'fr';
+const CUR = t('د.ت'); // "د.ت" or "DT"
+const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+const pens = (n) => (FRENCH ? plural(n, 'stylo', 'stylos') : arCount(n, 'قلم واحد', 'قلمان', 'أقلام', 'قلماً'));
+const books = (n) => (FRENCH ? plural(n, 'livre', 'livres') : arCount(n, 'كتاب واحد', 'كتابان', 'كتب', 'كتاباً'));
+const dinars = (n) => (FRENCH ? plural(n, 'dinar', 'dinars') : arCount(n, 'دينار واحد', 'ديناران', 'دنانير', 'ديناراً'));
 
 function parseUTC(sqlDate) { return new Date(String(sqlDate).replace(' ', 'T') + 'Z'); }
 function fmtDate(d) { return new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }).format(d); }
 function fmtTime(d) { return new Intl.DateTimeFormat('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d); }
-function fmtMonth(d) { return new Intl.DateTimeFormat('ar-TN-u-nu-latn', { timeZone: TZ, month: 'long', year: 'numeric' }).format(d); }
+function fmtMonth(d) { return new Intl.DateTimeFormat(FRENCH ? 'fr-FR' : 'ar-TN-u-nu-latn', { timeZone: TZ, month: 'long', year: 'numeric' }).format(d); }
 const isoToFr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
 function toast(text) {
@@ -85,13 +88,13 @@ function goalCards(progress, before) {
     const pct = (g.filledDT / g.costDT) * 100;
     const fromPct = b ? (b.filledDT / b.costDT) * 100 : pct;
     let tag = '';
-    if (changed) tag = '<span class="tag">♥ منك</span>';
-    else if (g.done) tag = '<span class="tag">✓ تم</span>';
+    if (changed) tag = `<span class="tag">${t('♥ منك')}</span>`;
+    else if (g.done) tag = `<span class="tag">${t('✓ تم')}</span>`;
     const cls = changed ? 'new' : g.done ? 'done' : '';
     return `<div class="item ${cls}">
       <div class="ph" style="background-image:url(${g.img})">${tag}</div>
-      <div class="bd"><b>${esc(g.title)}</b><small class="ltr">${goalSub(g)}</small>
-        <div class="mini"><i style="width:${changed ? fromPct : pct}%" data-to="${pct}"></i>${changed ? `<em style="right:${fromPct}%;width:0" data-w="${pct - fromPct}"></em>` : ''}</div>
+      <div class="bd"><b>${esc(t(g.title))}</b><small class="ltr">${goalSub(g)}</small>
+        <div class="mini"><i style="width:${changed ? fromPct : pct}%" data-to="${pct}"></i>${changed ? `<em style="inset-inline-start:${fromPct}%;width:0" data-w="${pct - fromPct}"></em>` : ''}</div>
       </div></div>`;
   }).join('');
 }
@@ -114,13 +117,13 @@ function renderImpact() {
   const p = state.progress;
   if (!p) return;
   $('#imp-pct').textContent = fmtPct(p.percentExact);
-  $('#imp-pool').textContent = `${dt(Math.round(p.poolDT * 1000))} د.ت`;
+  $('#imp-pool').textContent = `${dt(Math.round(p.poolDT * 1000))} ${CUR}`;
   $('#imp-ring').style.background = `conic-gradient(var(--rose) 0 ${Math.max(p.percentExact, 0.5)}%, var(--rose-soft) ${Math.max(p.percentExact, 0.5)}% 100%)`;
-  const detail = { pens: 'قلم لكل دينار', books: 'كتب مدرسية', bus: 'نقل الأطفال إلى المدرسة' };
+  const detail = { pens: t('قلم لكل دينار'), books: t('كتب مدرسية'), bus: t('نقل الأطفال إلى المدرسة') };
   $('#imp-list').innerHTML = p.goals.map((g) => `
     <div class="imp"><div class="ph" style="background-image:url(${g.img})"></div>
-      <div class="bd"><div class="row"><b>${esc(g.title)}</b><small class="ltr" style="font-weight:700;color:var(--ink)">${goalSub(g)}</small></div>
-      <small>${detail[g.id] || ''}${g.id === 'bus' ? ` · ${(g.costDT).toLocaleString('fr-FR')} د.ت` : ''}${g.done ? ' · ✓ تم' : ''}</small>
+      <div class="bd"><div class="row"><b>${esc(t(g.title))}</b><small class="ltr" style="font-weight:700;color:var(--ink)">${goalSub(g)}</small></div>
+      <small>${detail[g.id] || ''}${g.id === 'bus' ? ` · ${fmtN(g.costDT)} ${CUR}` : ''}${g.done ? ` · ${t('✓ تم')}` : ''}</small>
       <div class="bar"><i style="width:${(g.filledDT / g.costDT) * 100}%"></i></div></div></div>`).join('');
 }
 
@@ -139,18 +142,18 @@ async function loadGoalOptions() {
 
 function pgChooser() {
   const o = state.goalOptions || { options: [], customMaxDT: 10000 };
-  return `<p class="pg-hint">اختر هدفاً لك وحدك: كل وصل تمسحه <b>بعد</b> اختياره يقرّبك منه.</p>
+  return `<p class="pg-hint">${t('اختر هدفاً لك وحدك: كل وصل تمسحه <b>بعد</b> اختياره يقرّبك منه.')}</p>
     <div class="pg-options">
       ${o.options.map((g) => `<button type="button" class="pg-opt" data-pg-choose="${esc(g.id)}">
         <div class="ph" style="background-image:url(${g.img})"></div>
-        <div class="bd"><b>${esc(g.title)}</b><span class="price">${dt(g.targetMillimes)} د.ت</span><small>${esc(g.note || '')}</small></div></button>`).join('')}
+        <div class="bd"><b>${esc(t(g.title))}</b><span class="price">${dt(g.targetMillimes)} ${CUR}</span><small>${esc(t(g.note || ''))}</small></div></button>`).join('')}
       <div class="pg-opt pg-custom">
         <div class="ph">${icon('i-heart', 34)}</div>
-        <div class="bd"><b>هدفي الخاص</b><small>اكتب المبلغ اللي تحب توصللو</small>
-          <div class="pg-custom-row"><input type="number" min="1" max="${o.customMaxDT}" step="1" placeholder="د.ت" aria-label="المبلغ بالدينار" data-pg-amount><button type="button" data-pg-custom>اختر</button></div></div>
+        <div class="bd"><b>${t('هدفي الخاص')}</b><small>${t('اكتب المبلغ اللي تحب توصللو')}</small>
+          <div class="pg-custom-row"><input type="number" min="1" max="${o.customMaxDT}" step="1" placeholder="${CUR}" aria-label="${t('المبلغ بالدينار')}" data-pg-amount><button type="button" data-pg-custom>${t('اختر')}</button></div></div>
       </div>
     </div>
-    ${state.me && state.me.goal ? '<div class="pg-actions"><button type="button" data-pg-keep>رجوع لهدفي الحالي</button></div>' : ''}`;
+    ${state.me && state.me.goal ? `<div class="pg-actions"><button type="button" data-pg-keep>${t('رجوع لهدفي الحالي')}</button></div>` : ''}`;
 }
 
 function pgActive(g, before) {
@@ -159,19 +162,19 @@ function pgActive(g, before) {
   const left = g.targetMillimes - g.progressMillimes;
   return `<div class="pg-active">
       <div class="ph" style="${g.img ? `background-image:url(${g.img})` : ''}">${g.img ? '' : icon('i-heart', 34)}</div>
-      <div class="bd"><b>${esc(g.title)}</b>
-        <div class="pg-nums"><span><strong class="ltr">${dt(g.progressMillimes)}</strong> / <span class="ltr">${dt(g.targetMillimes)}</span> د.ت</span><span class="ltr">${Math.floor(pct)}%</span></div>
-        <div class="pg-bar"><i style="width:${before ? fromPct : pct}%"></i>${before && pct > fromPct ? `<em style="right:${fromPct}%;width:0" data-w="${pct - fromPct}"></em>` : ''}</div>
-        <div class="pg-left">${left > 0 ? `باقي لك <span class="ltr">${dt(left)}</span> د.ت ♥` : 'حققت هدفك! 🎉'}</div>
+      <div class="bd"><b>${esc(t(g.title))}</b>
+        <div class="pg-nums"><span><strong class="ltr">${dt(g.progressMillimes)}</strong> / <span class="ltr">${dt(g.targetMillimes)}</span> ${CUR}</span><span class="ltr">${Math.floor(pct)}%</span></div>
+        <div class="pg-bar"><i style="width:${before ? fromPct : pct}%"></i>${before && pct > fromPct ? `<em style="inset-inline-start:${fromPct}%;width:0" data-w="${pct - fromPct}"></em>` : ''}</div>
+        <div class="pg-left">${left > 0 ? t('باقي لك {n} د.ت ♥', { n: `<span class="ltr">${dt(left)}</span>` }) : t('حققت هدفك! 🎉')}</div>
       </div></div>`;
 }
 
 function renderPersonal() {
   const me = state.me;
   if (!me) return;
-  const trophies = me.achievedGoals && me.achievedGoals.length ? `<div class="pg-trophies">🏆 أهداف حقّقتها: ${me.achievedGoals.length}</div>` : '';
+  const trophies = me.achievedGoals && me.achievedGoals.length ? `<div class="pg-trophies">${t('🏆 أهداف حقّقتها: {n}', { n: me.achievedGoals.length })}</div>` : '';
   const html = me.goal && !state.pgChanging
-    ? pgActive(me.goal) + `<div class="pg-actions"><a class="main" href="#/scan">${icon('i-cam', 16)} امسح وصلاً</a><button type="button" data-pg-change>تغيير الهدف</button><button type="button" data-pg-cancel>إلغاء</button></div>` + trophies
+    ? pgActive(me.goal) + `<div class="pg-actions"><a class="main" href="#/scan">${icon('i-cam', 16)} ${t('امسح وصلاً')}</a><button type="button" data-pg-change>${t('تغيير الهدف')}</button><button type="button" data-pg-cancel>${t('إلغاء')}</button></div>` + trophies
     : pgChooser() + trophies;
   $$('[data-personal]').forEach((el) => { el.innerHTML = html; });
   // Account: achieved goals list
@@ -181,7 +184,7 @@ function renderPersonal() {
     card.hidden = !list.length;
     $('#acc-achieved').innerHTML = list.map((g) => {
       const when = parseUTC(g.completedAt);
-      return `<div class="it"><div class="d">🏆</div><div><b>${esc(g.title)}</b><small class="ltr">${fmtDate(when)}</small></div><span class="amt ltr">${dt3(g.targetMillimes)} DT</span></div>`;
+      return `<div class="it"><div class="d">🏆</div><div><b>${esc(t(g.title))}</b><small class="ltr">${fmtDate(when)}</small></div><span class="amt ltr">${dt3(g.targetMillimes)} DT</span></div>`;
     }).join('');
   }
 }
@@ -190,12 +193,12 @@ async function chooseGoal(body) {
   const r = await postJSON('/api/me/goal', body);
   if (!r.ok) {
     const max = (state.goalOptions && state.goalOptions.customMaxDT) || 10000;
-    return toast(r.code === 'BAD_AMOUNT' ? `اكتب مبلغاً بين 1 و ${max} د.ت` : 'ما نجمناش نسجلو الهدف، عاود.');
+    return toast(r.code === 'BAD_AMOUNT' ? t('اكتب مبلغاً بين 1 و {max} د.ت', { max }) : t('ما نجمناش نسجلو الهدف، عاود.'));
   }
   state.pgChanging = false;
   await loadMe();
   renderPersonal();
-  toast('تم! هدفك الجديد مسجّل ♥');
+  toast(t('تم! هدفك الجديد مسجّل ♥'));
 }
 
 document.addEventListener('click', async (e) => {
@@ -220,24 +223,27 @@ document.addEventListener('click', async (e) => {
 function renderChrome(view) {
   const me = state.me;
   $('#hdr-user').innerHTML = me
-    ? `<a class="avatar" href="#/account" aria-label="حسابي">${esc(me.email[0])}<span class="dot"></span></a>`
-    : view === 'login' || view === 'signup' ? '' : `<a class="login-pill" href="#/login">${icon('i-user', 16)}تسجيل الدخول</a>`;
+    ? `<a class="avatar" href="#/account" aria-label="${t('حسابي')}">${esc(me.email[0])}<span class="dot"></span></a>`
+    : view === 'login' || view === 'signup' ? '' : `<a class="login-pill" href="#/login">${icon('i-user', 16)}${t('تسجيل الدخول')}</a>`;
+  // Language switch: shows the other language.
+  $('#hdr-user').insertAdjacentHTML('afterbegin',
+    `<button type="button" class="lang-pill" data-lang-toggle aria-label="${FRENCH ? 'العربية' : 'Français'}">${FRENCH ? 'ع' : 'FR'}</button>`);
 
   // PC: menu in the top bar (the bottom tab bar is hidden on large screens).
-  const n = (href, v, label, extra = '') => `<a class="${view === v ? 'on' : ''} ${extra}" href="${href}">${label}</a>`;
+  const n = (href, v, label, extra = '') => `<a class="${view === v ? 'on' : ''} ${extra}" href="${href}">${t(label)}</a>`;
   $('#topnav').innerHTML = n('#/', 'home', 'الرئيسية') + n('#/impact', 'impact', 'أثرنا') + n('#/dinar', 'dinar', 'عملية الدينار') +
-    (me ? n('#/account', 'account', 'حسابي') + n('#/scan', 'scan', `${icon('i-cam', 18)}امسح وصلك`, 'cta') : '');
+    (me ? n('#/account', 'account', 'حسابي') + n('#/scan', 'scan', 'امسح وصلك', 'cta').replace('">', `">${icon('i-cam', 18)}`) : '');
 
   const noTabs = ['login', 'signup', 'scan', 'checking', 'thanks', 'rejected'];
   const tabs = $('#tabs');
   tabs.hidden = noTabs.includes(view);
-  const t = (href, v, ic, label) => `<a class="tab ${view === v ? 'on' : ''}" href="${href}">${icon(ic, 24)}${label}</a>`;
+  const tb = (href, v, ic, label) => `<a class="tab ${view === v ? 'on' : ''}" href="${href}">${icon(ic, 24)}${t(label)}</a>`;
   tabs.innerHTML = me
-    ? t('#/', 'home', 'i-home', 'الرئيسية') + t('#/impact', 'impact', 'i-heart-o', 'أثرنا') +
-      `<a class="tab mid" href="#/scan"><span class="fab">${icon('i-cam', 28)}</span>امسح</a>` +
-      t('#/dinar', 'dinar', 'i-info', 'الدينار') + t('#/account', 'account', 'i-user', 'حسابي')
-    : t('#/', 'home', 'i-home', 'الرئيسية') + t('#/impact', 'impact', 'i-heart-o', 'أثرنا') +
-      t('#/dinar', 'dinar', 'i-info', 'الدينار') + t('#/login', 'login', 'i-login', 'دخول');
+    ? tb('#/', 'home', 'i-home', 'الرئيسية') + tb('#/impact', 'impact', 'i-heart-o', 'أثرنا') +
+      `<a class="tab mid" href="#/scan"><span class="fab">${icon('i-cam', 28)}</span>${t('امسح')}</a>` +
+      tb('#/dinar', 'dinar', 'i-info', 'الدينار') + tb('#/account', 'account', 'i-user', 'حسابي')
+    : tb('#/', 'home', 'i-home', 'الرئيسية') + tb('#/impact', 'impact', 'i-heart-o', 'أثرنا') +
+      tb('#/dinar', 'dinar', 'i-info', 'الدينار') + tb('#/login', 'login', 'i-login', 'دخول');
 
   $$('[data-when="guest"]').forEach((el) => { el.hidden = !!me; });
   $$('[data-when="user"]').forEach((el) => { el.hidden = !me; });
@@ -261,9 +267,9 @@ function renderAccount() {
   $('#acc-list').innerHTML = list.length
     ? list.map((d) => {
         const when = parseUTC(d.scannedAt);
-        return `<div class="it"><div class="d">${icon('i-receipt', 22)}</div><div><b>وصل ممسوح</b><small class="ltr">${fmtDate(when)} · ${fmtTime(when)}</small></div><span class="amt ltr">${dt3(d.millimes)} DT</span></div>`;
+        return `<div class="it"><div class="d">${icon('i-receipt', 22)}</div><div><b>${t('وصل ممسوح')}</b><small class="ltr">${fmtDate(when)} · ${fmtTime(when)}</small></div><span class="amt ltr">${dt3(d.millimes)} DT</span></div>`;
       }).join('')
-    : '<div class="empty-list">لا توجد وصولات بعد. امسح أول وصل لك ♥</div>';
+    : `<div class="empty-list">${t('لا توجد وصولات بعد. امسح أول وصل لك ♥')}</div>`;
 }
 
 // ---------- Router ----------
@@ -309,7 +315,7 @@ const AUTH_ERRORS = {
 function showFormError(form, code) {
   const box = $('.form-error', form);
   box.hidden = !code;
-  box.innerHTML = code ? `${icon('i-info', 14)}${AUTH_ERRORS[code] || AUTH_ERRORS.SERVER_ERROR}` : '';
+  box.innerHTML = code ? `${icon('i-info', 14)}${t(AUTH_ERRORS[code] || AUTH_ERRORS.SERVER_ERROR)}` : '';
 }
 
 async function afterLogin() {
@@ -362,7 +368,7 @@ $('#btn-logout').addEventListener('click', async () => {
 const isDesktop = () => window.matchMedia('(min-width: 960px)').matches;
 
 function resetScan() {
-  $('#cam-empty-text').textContent = isDesktop() ? 'اسحب صورة الوصل وأفلتها هنا، أو اضغط لاختيارها' : 'اضغط هنا لتصوير الوصل';
+  $('#cam-empty-text').textContent = t(isDesktop() ? 'اسحب صورة الوصل وأفلتها هنا، أو اضغط لاختيارها' : 'اضغط هنا لتصوير الوصل');
   $('#cam-zone').htmlFor = isDesktop() ? 'in-gallery' : 'in-camera';
   $('#btn-gallery').hidden = isDesktop();
   state.pendingFile = null;
@@ -370,8 +376,8 @@ function resetScan() {
   $('#cam-preview').removeAttribute('src');
   $('#cam-empty').hidden = false;
   $('#cam-line').hidden = true;
-  $('#cam-tip').textContent = 'ضع الوصل كاملاً داخل الإطار، مسطّحاً وفي ضوء جيد';
-  $('#btn-scan-main span').textContent = isDesktop() ? 'اختيار صورة الوصل' : 'التقاط صورة';
+  $('#cam-tip').textContent = t('ضع الوصل كاملاً داخل الإطار، مسطّحاً وفي ضوء جيد');
+  $('#btn-scan-main span').textContent = t(isDesktop() ? 'اختيار صورة الوصل' : 'التقاط صورة');
   $('#in-camera').value = '';
   $('#in-gallery').value = '';
 }
@@ -384,8 +390,8 @@ function onPicked(file) {
   img.hidden = false;
   $('#cam-empty').hidden = true;
   $('#cam-line').hidden = false;
-  $('#cam-tip').textContent = 'هل الوصل واضح؟ اضغط «تحقق من الوصل»، أو اضغط على الصورة لإعادة التصوير';
-  $('#btn-scan-main span').textContent = 'تحقق من الوصل';
+  $('#cam-tip').textContent = t('هل الوصل واضح؟ اضغط «تحقق من الوصل»، أو اضغط على الصورة لإعادة التصوير');
+  $('#btn-scan-main span').textContent = t('تحقق من الوصل');
 }
 $('#in-camera').addEventListener('change', (e) => onPicked(e.target.files[0]));
 $('#in-gallery').addEventListener('change', (e) => onPicked(e.target.files[0]));
@@ -432,7 +438,7 @@ function drawSteps(states, notes = {}) {
     const st = states[i];
     const ic = st === 'ok' ? 'i-check' : st === 'bad' ? 'i-x' : st === 'wait' ? 'i-search' : 'i-receipt';
     const n = notes[i] || {};
-    return `<div class="step ${st}"><div class="st">${icon(ic, 18)}</div><div><b>${s.title}</b>${n.sub ? `<small class="ltr" style="display:block;text-align:right">${esc(n.sub)}</small>` : ''}</div>${n.val ? `<span class="val ltr">${esc(n.val)}</span>` : ''}</div>`;
+    return `<div class="step ${st}"><div class="st">${icon(ic, 18)}</div><div><b>${t(s.title)}</b>${n.sub ? `<small class="ltr" style="display:block;text-align:right">${esc(n.sub)}</small>` : ''}</div>${n.val ? `<span class="val ltr">${esc(n.val)}</span>` : ''}</div>`;
   }).join('');
 }
 
@@ -443,7 +449,7 @@ async function runCheck() {
   state.pendingFile = null;
   state.result = null;
   $('#chk-spinner').classList.remove('stop');
-  $('#chk-title').textContent = 'نقرأ وصلك...';
+  $('#chk-title').textContent = t('نقرأ وصلك...');
   drawSteps(['wait', 'todo', 'todo', 'todo']);
 
   let r;
@@ -471,7 +477,7 @@ async function runCheck() {
     await sleep(450);
   }
   $('#chk-spinner').classList.add('stop');
-  $('#chk-title').textContent = r.ok ? 'تم! ♥' : 'لم نتمكن من قبول الوصل';
+  $('#chk-title').textContent = t(r.ok ? 'تم! ♥' : 'لم نتمكن من قبول الوصل');
   await sleep(700);
 
   state.result = r;
@@ -497,14 +503,15 @@ function renderThanks() {
   const millimes = r.read.millimes;
   const n = Math.floor(millimes / 1000);
   $('#ty-amount').textContent = dt(millimes);
-  $('#ty-title').textContent = n >= 5 ? 'شكراً لكرمك الكبير!' : n >= 2 ? 'شكراً من القلب!' : 'شكراً لك!';
+  $('#ty-title').textContent = t(n >= 5 ? 'شكراً لكرمك الكبير!' : n >= 2 ? 'شكراً من القلب!' : 'شكراً لك!');
 
-  let line = n >= 5
-    ? `${dinars(n)} = ${books(Math.floor(n / 5))} لطفل في قرى س و س 📚`
-    : `${n === 1 ? 'دينارك' : dinars(n)} = ${pens(n)} في محفظة طفل ✏️`;
+  const yours = n === 1 ? (FRENCH ? 'Votre dinar' : 'دينارك') : dinars(n);
+  const line = n >= 5
+    ? t('{line} لطفل في قرى س و س 📚', { line: `${dinars(n)} = ${books(Math.floor(n / 5))}` })
+    : t('{line} في محفظة طفل ✏️', { line: `${yours} = ${pens(n)}` });
   const moved = r.after.goals.find((g, i) => g.filledDT > r.before.goals[i].filledDT);
-  const sub = moved ? `هدف «${moved.title}» أصبح ${goalSub(moved)} بفضلك` : '';
-  $('#ty-msg').innerHTML = `${esc(line)}<br><span class="ltr">${esc(sub)}</span><br><span>(مقابل تقريبي، أسعار تجريبية)</span>`;
+  const sub = moved ? t('هدف «{title}» أصبح {value} بفضلك', { title: t(moved.title), value: goalSub(moved) }) : '';
+  $('#ty-msg').innerHTML = `${esc(line)}<br><span class="ltr">${esc(sub)}</span><br><span>${t('(مقابل تقريبي، أسعار تجريبية)')}</span>`;
 
   const goals = $('#ty-goals');
   goals.innerHTML = goalCards(r.after, r.before);
@@ -514,24 +521,24 @@ function renderThanks() {
   const pc = $('#ty-personal');
   const p = r.personal || {};
   if (p.after) {
-    pc.innerHTML = `<div class="row"><h3>هدفي الشخصي</h3><span class="chip demo-c">أسعار تجريبية</span></div>` +
-      (p.reached ? `<div class="pg-reached"><b>🎉 مبروك! حققت هدفك</b>${esc(p.after.title)}</div>` : '') +
+    pc.innerHTML = `<div class="row"><h3>${t('هدفي الشخصي')}</h3><span class="chip demo-c">${t('أسعار تجريبية')}</span></div>` +
+      (p.reached ? `<div class="pg-reached"><b>${t('🎉 مبروك! حققت هدفك')}</b>${esc(t(p.after.title))}</div>` : '') +
       pgActive(p.after, p.before) +
-      (p.reached ? `<div class="pg-actions"><a class="main" href="#/account">اختر هدفاً جديداً</a></div>` : '');
+      (p.reached ? `<div class="pg-actions"><a class="main" href="#/account">${t('اختر هدفاً جديداً')}</a></div>` : '');
     animatePersonal(pc);
   } else {
-    pc.innerHTML = `<div class="row"><h3>هدفي الشخصي</h3></div><p class="pg-hint">ما عندكش هدف شخصي توّا. اختار هدف وتابع كيفاش وصولك تقرّبك منه ♥</p>
-      <div class="pg-actions"><a class="main" href="#/account">اختر هدفي</a></div>`;
+    pc.innerHTML = `<div class="row"><h3>${t('هدفي الشخصي')}</h3></div><p class="pg-hint">${t('ما عندكش هدف شخصي توّا. اختار هدف وتابع كيفاش وصولك تقرّبك منه ♥')}</p>
+      <div class="pg-actions"><a class="main" href="#/account">${t('اختر هدفي')}</a></div>`;
   }
   confetti();
 }
 
 $('#btn-share').addEventListener('click', async () => {
   const r = state.result;
-  const text = `تبرعت بـ ${dt3(r.read.millimes)} د.ت لأطفال قرى الأطفال س و س عبر عملية الدينار ♥ فليس مع فليس يولي قديس`;
+  const text = t('تبرعت بـ {amount} د.ت لأطفال قرى الأطفال س و س عبر عملية الدينار ♥ فليس مع فليس يولي قديس', { amount: dt3(r.read.millimes) });
   try {
     if (navigator.share) await navigator.share({ title: 'SOS Merci', text, url: location.origin });
-    else { await navigator.clipboard.writeText(`${text} ${location.origin}`); toast('تم نسخ الرسالة ♥'); }
+    else { await navigator.clipboard.writeText(`${text} ${location.origin}`); toast(t('تم نسخ الرسالة ♥')); }
   } catch { /* user closed the share sheet */ }
 });
 
@@ -542,9 +549,9 @@ function renderRejected() {
   const when = r.scannedAt ? parseUTC(r.scannedAt) : null;
   const M = {
     ALREADY_USED: ['i-repeat', 'هذا الوصل استُعمل من قبل',
-      when ? `${r.byYou ? 'لقد مسحت' : 'تم مسح'} هذا الوصل يوم ${fmtDate(when)} على الساعة ${fmtTime(when)}. كل وصل يُحتسب مرة واحدة فقط.` : 'كل وصل يُحتسب مرة واحدة فقط.', 'تبرعك محسوب بالفعل في أهدافنا.'],
-    DATE_TOO_OLD: ['i-cal', 'تاريخ الوصل قديم', `هذا الوصل بتاريخ ${isoToFr(read.date)}. نقبل فقط الوصولات التي لا يتجاوز عمرها 30 يوماً.`, ''],
-    DATE_FUTURE: ['i-cal', 'تاريخ الوصل غير صالح', `التاريخ المقروء (${isoToFr(read.date)}) في المستقبل. أعد التصوير بوضوح.`, ''],
+      when ? t(r.byYou ? 'لقد مسحت هذا الوصل يوم {date} على الساعة {time}. كل وصل يُحتسب مرة واحدة فقط.' : 'تم مسح هذا الوصل يوم {date} على الساعة {time}. كل وصل يُحتسب مرة واحدة فقط.', { date: fmtDate(when), time: fmtTime(when) }) : 'كل وصل يُحتسب مرة واحدة فقط.', 'تبرعك محسوب بالفعل في أهدافنا.'],
+    DATE_TOO_OLD: ['i-cal', 'تاريخ الوصل قديم', t('هذا الوصل بتاريخ {date}. نقبل فقط الوصولات التي لا يتجاوز عمرها 30 يوماً.', { date: isoToFr(read.date) }), ''],
+    DATE_FUTURE: ['i-cal', 'تاريخ الوصل غير صالح', t('التاريخ المقروء ({date}) في المستقبل. أعد التصوير بوضوح.', { date: isoToFr(read.date) }), ''],
     NO_DONATION: ['i-search', 'لم نجد تبرعاً في هذا الوصل', 'لا يوجد سطر «DON VOLONTAIRE». في المرة القادمة، اطلب من أمين الصندوق إضافة دينار ♥', null],
     UNREADABLE: ['i-cam', 'الصورة غير واضحة', 'لم نتمكن من قراءة تاريخ وساعة الوصل. أعد التصوير في مكان مضيء، والوصل مسطّح وكامل داخل الإطار.', ''],
     NOT_RECEIPT: ['i-receipt', 'هذا ليس وصل شراء', 'لم نجد في الصورة وصلاً من مساحة تجارية. جرّب صورة أوضح للوصل كاملاً.', null],
@@ -553,13 +560,17 @@ function renderRejected() {
   M.NO_BACKEND = ['i-info', 'لا يمكن الاتصال بالخادم', 'الخادم غير متاح الآن (ربما في وضع السكون). انتظر دقيقة ثم أعد المحاولة.', null];
   const [ic, title, text, thanks] = M[r.code] || ['i-info', 'حدث خطأ', 'لم نتمكن من التحقق من الوصل الآن. حاول مرة أخرى بعد قليل.', null];
   $('#rj-icon').innerHTML = icon(ic, 46);
-  $('#rj-title').textContent = title;
-  $('#rj-text').textContent = text;
+  $('#rj-title').textContent = t(title);
+  $('#rj-text').textContent = t(text);
   const box = $('#rj-thanks');
   box.hidden = thanks === null;
-  box.innerHTML = `شكراً لك على كل حال <span style="color:var(--rose)">♥</span>${thanks ? `<br><span>${esc(thanks)}</span>` : ''}`;
+  box.innerHTML = `${t('شكراً لك على كل حال')} <span style="color:var(--rose)">♥</span>${thanks ? `<br><span>${esc(t(thanks))}</span>` : ''}`;
 }
 
 // ---------- Start ----------
+window.I18N && window.I18N.translatePage();
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-lang-toggle]')) window.I18N.setLang(FRENCH ? 'ar' : 'fr');
+});
 window.addEventListener('hashchange', route);
 Promise.all([loadMe(), loadProgress()]).finally(route);

@@ -2,10 +2,10 @@
 (function () {
   // Prices in TND (demo). Ordered from most to least valuable; first affordable wins.
   const SUPPLIES = [
-    { id: 'bag', min: 35, ar: 'cartable جديد', icon: 'bag' },
-    { id: 'case', min: 20, ar: 'تروسة (trousse) جديدة', icon: 'case' },
-    { id: 'notebooks', min: 10, ar: 'كراسات جداد', icon: 'notebooks' },
-    { id: 'pens', min: 0, ar: 'أقلام جداد', icon: 'pens' },
+    { id: 'bag', min: 35, ar: 'cartable جديد', fr: 'un nouveau cartable', icon: 'bag' },
+    { id: 'case', min: 20, ar: 'تروسة (trousse) جديدة', fr: 'une nouvelle trousse', icon: 'case' },
+    { id: 'notebooks', min: 10, ar: 'كراسات جداد', fr: 'de nouveaux cahiers', icon: 'notebooks' },
+    { id: 'pens', min: 0, ar: 'أقلام جداد', fr: 'de nouveaux stylos', icon: 'pens' },
   ];
   function pickSupply(tnd) { return SUPPLIES.find((s) => tnd >= s.min) || SUPPLIES[SUPPLIES.length - 1]; }
 
@@ -23,6 +23,13 @@
     (k, s) => `يعطيك الصحة! أنا ${k.ar}، بفضلك توّا عندي ${s.ar} باش نقرا وننجح!`,
     (k, s) => `يا سلام! أنا ${k.ar} 😄 ${s.ar} هاذي ليّا؟ مرسي برشا، ربي يخليك!`,
     (k, s) => `أهلا! أنا ${k.ar}، باش نمشي للمدرسة فرحان بـ ${s.ar}. ربي يجازيك بالخير ❤️`,
+  ];
+  const LINES_FR = [
+    (k, s) => `Coucou ! Moi c'est ${k.name} ❤️ Grâce à toi, j'ai ${s.fr} ! Merci, tu me rends trop content !`,
+    (k, s) => `Je suis ${k.name} ! Regarde, j'ai ${s.fr} ! Merci du fond du cœur !`,
+    (k, s) => `Merci ! Moi c'est ${k.name}, grâce à toi j'ai ${s.fr} pour bien travailler à l'école !`,
+    (k, s) => `Waouh ! Moi c'est ${k.name} 😄 ${s.fr}, c'est pour moi ? Merci beaucoup !`,
+    (k, s) => `Bonjour ! Je suis ${k.name}, je vais à l'école tout content avec ${s.fr}. Merci ❤️`,
   ];
 
   function hairSvg(k) {
@@ -46,7 +53,7 @@
   }
 
   function kidSvg(k, s) {
-    return `<svg class="kid-svg" viewBox="0 0 200 230" role="img" aria-label="${k.ar}">
+    return `<svg class="kid-svg" viewBox="0 0 200 230" role="img" aria-label="${window.I18N && window.I18N.lang === 'fr' ? k.name : k.ar}">
       <ellipse cx="100" cy="222" rx="54" ry="7" fill="rgba(0,0,0,.08)"/>
       <path d="M58 220 Q56 150 100 146 Q144 150 142 220Z" fill="${k.shirt}"/>
       <g class="kid-wave"><path d="M140 160 Q168 140 172 104" stroke="${k.shirt}" stroke-width="16" stroke-linecap="round" fill="none"/><circle cx="173" cy="98" r="11" fill="${k.skin}"/></g>
@@ -67,8 +74,10 @@
     const tnd = Math.floor(millimes / 1000);
     const supply = pickSupply(tnd);
     const kid = KIDS[Math.floor(Math.random() * KIDS.length)];
-    const line = LINES[Math.floor(Math.random() * LINES.length)](kid, supply);
-    box.innerHTML = `<div class="kid-bubble" dir="rtl">${line}</div><div class="kid-fig">${kidSvg(kid, supply)}</div>`;
+    const fr = window.I18N && window.I18N.lang === 'fr';
+    const lines = fr ? LINES_FR : LINES;
+    const line = lines[Math.floor(Math.random() * lines.length)](kid, supply);
+    box.innerHTML = `<div class="kid-bubble" dir="${fr ? 'ltr' : 'rtl'}">${line}</div><div class="kid-fig">${kidSvg(kid, supply)}</div>`;
     box.dataset.kid = kid.name; box.dataset.supply = supply.id;
   };
   window.__kidPickSupply = pickSupply;
