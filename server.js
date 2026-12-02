@@ -1,0 +1,148 @@
+// SOS Merci: hackathon prototype, not the official SOS Villages d'Enfants site.
+// A thank-you site: it never collects money (no payment, no donation form).
+
+const path = require('node:path');
+const express = require('express');
+const multer = require('multer');
+
+const config = require('./src/config');
+const db = require('./src/db');
+const auth = require('./src/auth');
+const { parseReceipt, checkReceipt } = require('./src/receipt');
+const { readReceiptText, warmUp } = require('./src/ocr');
+const { currentProgress } = require('./src/progress');
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '10kb' }));
+app.use(auth.loadUser);
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+
+const upload = multer({
+  storage: multer.memoryStorage(), // the photo stays in memory and is dropped after the request
+  limits: { fileSize: config.MAX_UPLOAD_BYTES, files: 1 },
+  fileFilter: (_req, file, cb) => cb(null, /^image\//.test(file.mimetype)),
+});
+
+// ---------- Accounts ----------
+
+app.post('/api/auth/signup', (req, res) => {
+  const { email, password } = req.body || {};
+  const result = auth.createUser(email, password);
+  if (result.error) return res.status(400).json({ ok: false, code: result.error });
+  auth.startSession(res, result.userId);
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { email, password } = req.body || {};
+  const result = auth.checkLogin(email, password);
+  if (result.error) return res.status(401).json({ ok: false, code: result.error });
+  auth.startSession(res, result.userId);
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  auth.endSession(req, res);
+  res.json({ ok: true });
+});
+
+app.get('/api/me', (req, res) => {
+  if (!req.user) return res.json({ ok: true, user: null });
+  const donations = db
+    .prepare('SELECT millimes, scanned_at FROM donations WHERE user_id = ? ORDER BY scanned_at DESC, id DESC')
+    .all(req.user.id);
+  const totalMillimes = donations.reduce((s, d) => s + Number(d.millimes), 0);
+  res.json({
+    ok: true,
+    user: {
+      email: req.user.email,
+      memberSince: req.user.created_at,
+      totalMillimes,
+      receipts: donations.length,
+      donations: donations.map((d) => ({ millimes: Number(d.millimes), scannedAt: d.scanned_at })),
+    },
+  });
+});
+
+// ---------- Collective progress ----------
+
+app.get('/api/progress', (_req, res) => {
+  res.json({ ok: true, progress: currentProgress() });
+});
+
+// ---------- Receipt scan (logged-in donors only) ----------
+
+app.post('/api/receipts', auth.requireUser, (req, res, next) => {
+  upload.single('photo')(req, res, (err) => {
+    if (err && err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ ok: false, code: 'TOO_BIG' });
+    if (err) return next(err);
+    next();
+  });
+}, async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ ok: false, code: 'NO_PHOTO' });
+
+    const text = await readReceiptText(req.file.buffer);
+    const parsed = parseReceipt(text);
+    const read = {
+      donationCount: parsed.donationCount,
+      millimes: parsed.donationMillimes,
+      date: parsed.date,
+      time: parsed.time,
+    };
+
+    const problem = checkReceipt(parsed, {
+      maxAgeDays: config.MAX_RECEIPT_AGE_DAYS,
+      timeZone: config.TIME_ZONE,
+    });
+    if (problem) return res.status(422).json({ ok: false, code: problem, read });
+
+    const before = currentProgress();
+    const existing = db
+      .prepare('SELECT user_id, scanned_at FROM donations WHERE fingerprint = ?')
+      .get(parsed.fingerprint);
+    if (existing) {
+      return res.status(409).json({
+        ok: false,
+        code: 'ALREADY_USED',
+        scannedAt: existing.scanned_at,
+        byYou: existing.user_id === req.user.id,
+        read,
+      });
+    }
+
+    try {
+      db.prepare('INSERT INTO donations (user_id, millimes, fingerprint) VALUES (?, ?, ?)')
+        .run(req.user.id, parsed.donationMillimes, parsed.fingerprint);
+    } catch (e) {
+      if (/UNIQUE/i.test(String(e.message))) {
+        return res.status(409).json({ ok: false, code: 'ALREADY_USED', byYou: false, read });
+      }
+      throw e;
+    }
+
+    res.json({ ok: true, read, before, after: currentProgress() });
+  } catch (e) {
+    next(e);
+  }
+});
+
+// ---------- Errors & SPA fallback ----------
+
+app.use('/api', (_req, res) => res.status(404).json({ ok: false, code: 'NOT_FOUND' }));
+
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  res.status(500).json({ ok: false, code: 'SERVER_ERROR' });
+});
+
+const PORT = Number(process.env.PORT) || 3000;
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`SOS Merci running on http://localhost:${PORT}`);
+    warmUp().then(() => console.log('OCR ready')).catch((e) => console.error('OCR failed to start', e));
+  });
+}
+
+module.exports = app;

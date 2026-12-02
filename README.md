@@ -1,0 +1,101 @@
+# SOS Merci – شكراً على دينارك
+
+> **Hackathon prototype** ("Code for a Cause", SOS SUP'COM). **This is not the official SOS Villages d'Enfants Tunisie website.**
+> The site **thanks** donors; it never collects money (no payment, no donation form).
+
+In partner supermarkets, shoppers can add a voluntary donation of 1 DT or more at the checkout; it appears on the receipt as
+"Don volontaire SOS" (on MG receipts: `DON VOLONTAI`). SOS Merci lets a donor scan that receipt, then:
+
+1. finds the donation amount on the receipt (e.g. 3 × `DON VOLONTAI 1.000` → **3 DT**),
+2. checks the receipt date (not in the future, not older than 30 days),
+3. refuses a receipt that was **already scanned** (by anyone),
+4. thanks the donor according to the amount, and
+5. shows the shared progress toward the goals: **20 pens (20 DT) → 10 books → a school bus**.
+
+The interface is in Arabic (right-to-left), phone-first, and follows the SOS charter (colours, Cairo/Quicksand fonts, pill buttons, warm tone).
+
+## Pages
+
+| Page | What it does |
+|---|---|
+| Home (`#/`) | Slogan «دينارك ... يساهم في قرايتهم», shared goals. Logged out: a "members only" card with Log in, **no scan**. Logged in: totals + **Scan** button. |
+| Log in / Sign up (`#/login`, `#/signup`) | Email + password only. |
+| Scan (`#/scan`, members only) | Proverb « فليس مع فليس يولي قديس », take a photo or pick one from the gallery, preview, then check. |
+| Checking (`#/checking`) | Animated steps: read receipt → donation found → date valid → not used before. |
+| Thank you (`#/thanks`) | Heart + confetti, the amount, a message adapted to the amount, the goal that moved ("♥ منك"), share button. |
+| Refused (`#/rejected`) | Already used / date too old / date in the future / no donation line / unreadable photo / not a receipt. |
+| Our impact (`#/impact`) | Progress ring and the three goals with photos. |
+| The 1 dinar operation (`#/dinar`) | What it is and how it works in 4 steps, partners. |
+| My account (`#/account`) | Total given, number of receipts, history, log out. |
+
+## How the receipt check works
+
+* **OCR** with [Tesseract.js](https://github.com/naptha/tesseract.js) (French + English models), on the server, free, no API key.
+  The photo is cleaned up first (rotation, greyscale, contrast) with [sharp](https://sharp.pixelplumbing.com/).
+* **Amount** (`src/receipt.js`): every line matching `DON VOLONT…` (tolerant to OCR mistakes like `D0N`) is counted; the amount is
+  read from the **right-hand column** (line total), which prints more cleanly than the unit price. If it can't be read,
+  the line counts as 1 DT × quantity (the minimum donation).
+* **Date**: `DD/MM/YYYY` + `HH:MM:SS`, compared with today's date in Tunisia.
+* **Already used?** A SHA-256 fingerprint of *date + time to the second + receipt total*. Ticket and till numbers are left out
+  on purpose: OCR often misreads them (on the sample receipt `32817` is read as `428117`), which would let the same receipt pass twice.
+
+## What is stored (rule Q6)
+
+Only: the account email, a salted **scrypt** hash of the password, a login session token, and for each scan **the donation amount,
+the scan time and the receipt fingerprint (a hash)**. The receipt photo, store, ticket number and receipt text are never stored:
+the photo stays in memory during the request and is then dropped.
+
+## Demo data (rule Q5)
+
+Everything that is not a real SOS figure is in [`src/config.js`](src/config.js) and is labelled **«بيانات تجريبية»** (demo data) in the UI:
+
+* `DEMO_BASELINE_DT = 14`: amount "already collected" so the goals aren't empty on day one.
+* Prices: pens 1 DT (from the brief: 20 pens = 20 DT); book **5 DT** and bus **2000 DT** are invented.
+* Goals fill one after the other: pens, then books, then bus.
+
+Real facts shown, all from [sosve.tn](https://www.sosve.tn): the slogan «دينارك ... يساهم في قرايتهم», "more than 60,000 children
+at risk of dropping out of school each year", the partner supermarkets, and the "Transport vers la Réussite de 500 enfants et
+jeunes" project (300,000 TND per school year).
+
+## Run it
+
+Requires **Node.js 22.13 or newer** (uses the built-in `node:sqlite`).
+
+```bash
+npm install
+npm start          # http://localhost:3000
+npm test           # unit tests + an end-to-end test that runs OCR on test/sample-receipt-mg.jpg
+```
+
+Environment variables (all optional): `PORT` (default 3000), `DB_FILE` (default `data/sos.db`),
+`NODE_ENV=production` (secure cookies, use it behind HTTPS).
+
+## Put it online (rule Q2)
+
+Any host that runs Node 22 works. For example on [Render](https://render.com): New → Web Service → this repo,
+build command `npm install`, start command `npm start`, environment `NODE_ENV=production`.
+Note: on free hosts the disk is wiped on each deploy, so accounts and scans reset; that is fine for a demo.
+The first scan after start-up takes a few seconds longer while the OCR models load.
+
+## Project layout
+
+```
+server.js            Express server + API (/api/auth/*, /api/me, /api/progress, /api/receipts)
+src/receipt.js       reads amount / date / fingerprint from OCR text, accepts or refuses the receipt
+src/ocr.js           photo clean-up + Tesseract
+src/progress.js      shared pool → goals (pens, books, bus)
+src/auth.js          accounts (scrypt) and sessions (httpOnly cookie)
+src/db.js            SQLite tables
+src/config.js        all demo numbers
+public/              the website (index.html, styles.css, app.js, img/)
+test/                tests + the sample receipt
+```
+
+## Credits and reused material
+
+* Logo: SOS Villages d'Enfants, used unchanged.
+* `public/img/bus.jpg` and `public/img/partners.png`: from [sosve.tn](https://www.sosve.tn) (official SOS site).
+* `public/img/pens.jpg`: ["Colouring pencils.jpg"](https://commons.wikimedia.org/wiki/File:Colouring_pencils.jpg), Wikimedia Commons, CC BY-SA 3.0. See the file page for the author.
+* `public/img/books.jpg`: ["Stack of multicolored books on a table.jpg"](https://commons.wikimedia.org/wiki/File:Stack_of_multicolored_books_on_a_table.jpg), Wikimedia Commons, CC0.
+* Libraries: Express, Multer, Tesseract.js (+ `@tesseract.js-data` language models), sharp. Fonts: Cairo and Quicksand (Google Fonts).
+* No code template was reused; the code and the design were written for this hackathon.
