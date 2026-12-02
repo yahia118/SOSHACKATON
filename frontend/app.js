@@ -9,8 +9,11 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const state = { me: null, progress: null, pendingFile: null, result: null, returnTo: null };
 
 // ---------- API ----------
+// Address of the backend API. Empty = same address as this website (see config.js).
+const API_BASE = String(window.SOS_API_BASE || '').replace(/\/$/, '');
+
 async function api(path, opts = {}) {
-  const res = await fetch(path, { credentials: 'same-origin', ...opts });
+  const res = await fetch(API_BASE + path, { credentials: 'include', ...opts });
   let body = null;
   try { body = await res.json(); } catch { body = { ok: false, code: 'SERVER_ERROR' }; }
   return body;

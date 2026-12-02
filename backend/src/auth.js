@@ -51,8 +51,9 @@ function startSession(res, userId) {
   db.prepare('INSERT INTO sessions (token, user_id) VALUES (?, ?)').run(token, userId);
   res.cookie(COOKIE, token, {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    // Frontend on another site (FRONTEND_ORIGIN set): the cookie must be SameSite=None + Secure.
+    sameSite: process.env.FRONTEND_ORIGIN ? 'none' : 'lax',
+    secure: Boolean(process.env.FRONTEND_ORIGIN) || process.env.NODE_ENV === 'production',
     maxAge: 30 * 24 * 3600 * 1000,
   });
 }
@@ -60,7 +61,10 @@ function startSession(res, userId) {
 function endSession(req, res) {
   const token = readToken(req);
   if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
-  res.clearCookie(COOKIE);
+  res.clearCookie(COOKIE, {
+    sameSite: process.env.FRONTEND_ORIGIN ? 'none' : 'lax',
+    secure: Boolean(process.env.FRONTEND_ORIGIN) || process.env.NODE_ENV === 'production',
+  });
 }
 
 function readToken(req) {

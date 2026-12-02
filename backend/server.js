@@ -1,6 +1,7 @@
 // SOS Merci: hackathon prototype, not the official SOS Villages d'Enfants site.
 // A thank-you site: it never collects money (no payment, no donation form).
 
+const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const multer = require('multer');
@@ -14,9 +15,31 @@ const { currentProgress } = require('./src/progress');
 
 const app = express();
 app.disable('x-powered-by');
+
+// CORS: only needed when the frontend is hosted on another address than this API.
+// Set FRONTEND_ORIGIN, e.g. "https://sos-merci.netlify.app" (several: comma-separated).
+const ALLOWED_ORIGINS = (process.env.FRONTEND_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Vary', 'Origin');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+  }
+  next();
+});
+
 app.use(express.json({ limit: '10kb' }));
 app.use(auth.loadUser);
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+// By default the API also serves the website from ../frontend, so one deploy is enough.
+// Set FRONTEND_DIR to serve it from elsewhere, or SERVE_FRONTEND=false for an API-only server.
+const FRONTEND_DIR = process.env.FRONTEND_DIR || path.join(__dirname, '..', 'frontend');
+if (process.env.SERVE_FRONTEND !== 'false' && fs.existsSync(FRONTEND_DIR)) {
+  app.use(express.static(FRONTEND_DIR, { extensions: ['html'] }));
+}
 
 const upload = multer({
   storage: multer.memoryStorage(), // the photo stays in memory and is dropped after the request

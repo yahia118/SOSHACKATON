@@ -32,7 +32,7 @@ The interface is in Arabic (right-to-left), phone-first, and follows the SOS cha
 
 * **OCR** with [Tesseract.js](https://github.com/naptha/tesseract.js) (French + English models), on the server, free, no API key.
   The photo is cleaned up first (rotation, greyscale, contrast) with [sharp](https://sharp.pixelplumbing.com/).
-* **Amount** (`src/receipt.js`): every line matching `DON VOLONT…` (tolerant to OCR mistakes like `D0N`) is counted; the amount is
+* **Amount** (`backend/src/receipt.js`): every line matching `DON VOLONT…` (tolerant to OCR mistakes like `D0N`) is counted; the amount is
   read from the **right-hand column** (line total), which prints more cleanly than the unit price. If it can't be read,
   the line counts as 1 DT × quantity (the minimum donation).
 * **Date**: `DD/MM/YYYY` + `HH:MM:SS`, compared with today's date in Tunisia.
@@ -47,7 +47,7 @@ the photo stays in memory during the request and is then dropped.
 
 ## Demo data (rule Q5)
 
-Everything that is not a real SOS figure is in [`src/config.js`](src/config.js) and is labelled **«بيانات تجريبية»** (demo data) in the UI:
+Everything that is not a real SOS figure is in [`backend/src/config.js`](backend/src/config.js) and is labelled **«بيانات تجريبية»** (demo data) in the UI:
 
 * `DEMO_BASELINE_DT = 14`: amount "already collected" so the goals aren't empty on day one.
 * Prices: pens 1 DT (from the brief: 20 pens = 20 DT); book **5 DT** is a demo guess; bus **150,000 DT** is an estimate
@@ -59,45 +59,53 @@ Real facts shown, all from [sosve.tn](https://www.sosve.tn): the slogan «دين
 at risk of dropping out of school each year", the partner supermarkets, and the "Transport vers la Réussite de 500 enfants et
 jeunes" project (300,000 TND per school year).
 
-## Run it
+## Repository layout: frontend and backend
+
+```
+frontend/   the website donors see: plain HTML/CSS/JS, no build step      → see frontend/README.md
+backend/    the API: accounts, receipt OCR, checks, database, goals       → see backend/README.md
+docs/       design mockups and screenshots of the working site
+```
+
+The frontend only talks to the backend through these HTTP endpoints (JSON, session cookie):
+
+| Method | Path | What |
+|---|---|---|
+| POST | `/api/auth/signup` | `{email, password}` → creates the account and logs in |
+| POST | `/api/auth/login` | `{email, password}` → logs in |
+| POST | `/api/auth/logout` | logs out |
+| GET | `/api/me` | the logged-in donor (email, total, receipts, history) or `null` |
+| GET | `/api/progress` | the shared goals (pens, books, bus) |
+| POST | `/api/receipts` | multipart `photo` (logged in only) → `{ok, read, before, after}` or `{ok:false, code}` |
+
+Refusal codes: `ALREADY_USED`, `DATE_TOO_OLD`, `DATE_FUTURE`, `NO_DONATION`, `UNREADABLE`, `NOT_RECEIPT`, `TOO_BIG`, `LOGIN_REQUIRED`.
+
+## Run it (both parts together)
 
 Requires **Node.js 22.13 or newer** (uses the built-in `node:sqlite`).
 
 ```bash
+cd backend
 npm install
-npm start          # http://localhost:3000
+npm start          # http://localhost:3000 (serves the API and the frontend folder)
 npm test           # unit tests + an end-to-end test that runs OCR on test/sample-receipt-mg.jpg
 ```
 
-Environment variables (all optional): `PORT` (default 3000), `DB_FILE` (default `data/sos.db`),
-`NODE_ENV=production` (secure cookies, use it behind HTTPS).
-
 ## Put it online (rule Q2)
 
-Any host that runs Node 22 works. For example on [Render](https://render.com): New → Web Service → this repo,
-build command `npm install`, start command `npm start`, environment `NODE_ENV=production`.
+**Simplest: one service.** On [Render](https://render.com): New → Web Service → this repo, root directory `backend`,
+build command `npm install`, start command `npm start`, environment `NODE_ENV=production`. The backend also serves `../frontend`.
+
+**Or two services** (frontend on Netlify / GitHub Pages, backend on Render): see `frontend/README.md` and `backend/README.md`.
+
 Note: on free hosts the disk is wiped on each deploy, so accounts and scans reset; that is fine for a demo.
 The first scan after start-up takes a few seconds longer while the OCR models load.
-
-## Project layout
-
-```
-server.js            Express server + API (/api/auth/*, /api/me, /api/progress, /api/receipts)
-src/receipt.js       reads amount / date / fingerprint from OCR text, accepts or refuses the receipt
-src/ocr.js           photo clean-up + Tesseract
-src/progress.js      shared pool → goals (pens, books, bus)
-src/auth.js          accounts (scrypt) and sessions (httpOnly cookie)
-src/db.js            SQLite tables
-src/config.js        all demo numbers
-public/              the website (index.html, styles.css, app.js, img/)
-test/                tests + the sample receipt
-```
 
 ## Credits and reused material
 
 * Logo: SOS Villages d'Enfants, used unchanged.
-* `public/img/bus.jpg` and `public/img/partners.png`: from [sosve.tn](https://www.sosve.tn) (official SOS site).
-* `public/img/pens.jpg`: ["Colouring pencils.jpg"](https://commons.wikimedia.org/wiki/File:Colouring_pencils.jpg), Wikimedia Commons, CC BY-SA 3.0. See the file page for the author.
-* `public/img/books.jpg`: ["Stack of multicolored books on a table.jpg"](https://commons.wikimedia.org/wiki/File:Stack_of_multicolored_books_on_a_table.jpg), Wikimedia Commons, CC0.
+* `frontend/img/bus.jpg` and `frontend/img/partners.png`: from [sosve.tn](https://www.sosve.tn) (official SOS site).
+* `frontend/img/pens.jpg`: ["Colouring pencils.jpg"](https://commons.wikimedia.org/wiki/File:Colouring_pencils.jpg), Wikimedia Commons, CC BY-SA 3.0. See the file page for the author.
+* `frontend/img/books.jpg`: ["Stack of multicolored books on a table.jpg"](https://commons.wikimedia.org/wiki/File:Stack_of_multicolored_books_on_a_table.jpg), Wikimedia Commons, CC0.
 * Libraries: Express, Multer, Tesseract.js (+ `@tesseract.js-data` language models), sharp. Fonts: Cairo and Quicksand (Google Fonts).
 * No code template was reused; the code and the design were written for this hackathon.
