@@ -25,6 +25,7 @@ function computeProgress(poolDT) {
       filledDT: Math.round(filled * 1000) / 1000,
       units: Math.floor(filled / g.unitPriceDT + 1e-9),
       percent: Math.floor((filled / cost) * 100),
+      percentExact: (filled / cost) * 100,
       done: filled >= cost,
     };
   });
@@ -32,6 +33,7 @@ function computeProgress(poolDT) {
   return {
     poolDT: Math.round(poolDT * 1000) / 1000,
     percent: Math.min(100, Math.floor((poolDT / totalCost) * 100)),
+    percentExact: Math.min(100, (poolDT / totalCost) * 100),
     goals,
   };
 }

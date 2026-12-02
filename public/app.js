@@ -52,7 +52,14 @@ function toast(text) {
 }
 
 // ---------- Goals (pens, books, bus) ----------
-function goalSub(g) { return g.id === 'bus' ? `${g.percent}%` : `${g.units} / ${g.count}`; }
+// Small percentages keep decimals so a few dinars still visibly count toward the bus.
+function fmtPct(x) {
+  if (x <= 0) return '0%';
+  if (x >= 10) return `${Math.floor(x)}%`;
+  if (x >= 1) return `${(Math.floor(x * 10) / 10).toFixed(1)}%`;
+  return `${Math.max(0.001, Math.floor(x * 1000) / 1000).toFixed(3)}%`;
+}
+function goalSub(g) { return g.id === 'bus' ? fmtPct(g.percentExact) : `${g.units} / ${g.count}`; }
 
 function goalCards(progress, before) {
   if (!progress) return '';
@@ -84,14 +91,14 @@ function renderGoals() { $$('[data-goals]').forEach((el) => { el.innerHTML = goa
 function renderImpact() {
   const p = state.progress;
   if (!p) return;
-  $('#imp-pct').textContent = `${p.percent}%`;
+  $('#imp-pct').textContent = fmtPct(p.percentExact);
   $('#imp-pool').textContent = `${dt(Math.round(p.poolDT * 1000))} د.ت`;
-  $('#imp-ring').style.background = `conic-gradient(var(--rose) 0 ${p.percent}%, var(--rose-soft) ${p.percent}% 100%)`;
+  $('#imp-ring').style.background = `conic-gradient(var(--rose) 0 ${Math.max(p.percentExact, 0.5)}%, var(--rose-soft) ${Math.max(p.percentExact, 0.5)}% 100%)`;
   const detail = { pens: 'قلم لكل دينار', books: 'كتب مدرسية', bus: 'نقل الأطفال إلى المدرسة' };
   $('#imp-list').innerHTML = p.goals.map((g) => `
     <div class="imp"><div class="ph" style="background-image:url(${g.img})"></div>
       <div class="bd"><div class="row"><b>${esc(g.title)}</b><small class="ltr" style="font-weight:700;color:var(--ink)">${goalSub(g)}</small></div>
-      <small>${detail[g.id] || ''}${g.done ? ' · ✓ تم' : ''}</small>
+      <small>${detail[g.id] || ''}${g.id === 'bus' ? ` · ${(g.costDT).toLocaleString('fr-FR')} د.ت` : ''}${g.done ? ' · ✓ تم' : ''}</small>
       <div class="bar"><i style="width:${(g.filledDT / g.costDT) * 100}%"></i></div></div></div>`).join('');
 }
 

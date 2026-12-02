@@ -14,11 +14,13 @@ module.exports = {
 
   // The goals are filled one after the other from the shared pool of donations:
   // first the pens, then the books, then the bus.
-  // DEMO prices: the brief gives "20 pens = 20 DT"; the book and bus prices are invented.
+  // Prices: the brief gives "20 pens = 20 DT". The book price is a DEMO guess. The bus is an
+  // estimate for a new 9-seat minibus like the Renault Trafic in the SOS photo (a used 2022 one
+  // sells for about 55 000 DT in Tunisia; new from 42 900 EUR in France).
   GOALS: [
     { id: 'pens',  title: '20 قلماً', unit: 'قلم',  count: 20, unitPriceDT: 1,    img: '/img/pens.jpg' },
     { id: 'books', title: '10 كتب',  unit: 'كتاب', count: 10, unitPriceDT: 5,    img: '/img/books.jpg' },
-    { id: 'bus',   title: 'حافلة',   unit: 'حافلة', count: 1,  unitPriceDT: 2000, img: '/img/bus.jpg' },
+    { id: 'bus',   title: 'حافلة',   unit: 'حافلة', count: 1,  unitPriceDT: 150000, img: '/img/bus.jpg' },
   ],
 
   // Max photo size accepted for a receipt.

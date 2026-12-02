@@ -50,7 +50,9 @@ the photo stays in memory during the request and is then dropped.
 Everything that is not a real SOS figure is in [`src/config.js`](src/config.js) and is labelled **«بيانات تجريبية»** (demo data) in the UI:
 
 * `DEMO_BASELINE_DT = 14`: amount "already collected" so the goals aren't empty on day one.
-* Prices: pens 1 DT (from the brief: 20 pens = 20 DT); book **5 DT** and bus **2000 DT** are invented.
+* Prices: pens 1 DT (from the brief: 20 pens = 20 DT); book **5 DT** is a demo guess; bus **150,000 DT** is an estimate
+  for a new 9-seat minibus like the Renault Trafic in the SOS photo (a used 2022 Trafic is listed at about 55,000 DT in
+  Tunisia; new from €42,900 in France). Small bus percentages are shown with decimals (e.g. `0.002%`) so every dinar still shows.
 * Goals fill one after the other: pens, then books, then bus.
 
 Real facts shown, all from [sosve.tn](https://www.sosve.tn): the slogan «دينارك ... يساهم في قرايتهم», "more than 60,000 children
